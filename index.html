@@ -59,6 +59,9 @@ td input{padding:11px 9px}
 #aviso.error{display:block;background:#fbe3e1;color:var(--mal)}
 #aviso.info{display:block;background:var(--aviso);color:#6b4e00}
 .caja-aviso{background:var(--aviso);border:1px solid #e3c96a;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.caja-aviso.rojo{background:#fde8e8;border:2px solid #c0392b;color:#7b1410;font-weight:bold}
+.caja-aviso.rojo button{margin-left:12px;background:#c0392b;color:#fff;border-color:#c0392b}
+#estado-copia.rojo{color:#c0392b;font-weight:bold}
 .totales{font-size:20px;font-weight:bold;color:var(--navy)}
 #vista-previa{max-width:100%;border:1px solid var(--borde);border-radius:10px;display:none;margin-top:14px}
 .vacio{text-align:center;color:var(--gris);padding:40px 10px;font-size:20px}
@@ -88,6 +91,7 @@ td input{padding:11px 9px}
       </select>
     </div>
     <p class="ayuda" id="resumen-lista"></p>
+    <div id="aviso-copia" class="caja-aviso rojo oculto"><span id="aviso-copia-texto"></span><button id="btn-exportar-ahora" type="button">📤 Exportar copia ahora</button></div>
     <div id="lista-partes"></div>
   </section>
 
@@ -219,12 +223,18 @@ td input{padding:11px 9px}
     <div class="tarjeta">
       <h2>Copia de seguridad</h2>
       <div class="caja-aviso"><strong>Ojo:</strong> los partes se guardan solo en esta tablet (en el navegador). Si se borran los datos del navegador o cambias de tablet, se pierden. Exporta una copia de vez en cuando y guárdala donde quieras.</div>
+      <div class="fila c2"><div><label for="export-anio">Año a exportar</label>
+        <select id="export-anio"><option value="">Todos los años</option></select>
+        <p class="ayuda">Elige un año concreto para llevarte solo los partes de ese año, o «Todos los años» para la copia completa. Solo la copia completa cuenta para el aviso de copia antigua.</p></div></div>
+      <p class="ayuda" id="estado-copia"></p>
       <div class="barra">
-        <button id="btn-exportar" type="button">⬇ Exportar copia (JSON)</button>
+        <button id="btn-compartir-copia" class="primario" type="button">📤 Compartir copia (WhatsApp, correo…)</button>
+        <button id="btn-exportar" type="button">⬇ Descargar copia (JSON)</button>
         <label class="boton" for="input-importar">⬆ Importar copia (JSON)</label>
         <input id="input-importar" type="file" accept="application/json,.json" class="oculto">
       </div>
-      <p class="ayuda">Importar sustituye todos los partes y ajustes actuales por los de la copia. Te pediré confirmación antes.</p>
+      <p class="ayuda">La copia lleva todos los partes de este dispositivo y tus ajustes, en un archivo JSON con la fecha en el nombre. «Compartir copia» abre el menú del dispositivo para enviártela por WhatsApp o correo; si el navegador no lo permite, se descarga el archivo.</p>
+      <p class="ayuda">Importar <strong>fusiona</strong>: añade los partes de la copia que no tengas, sin duplicar por año-serie-número y sin borrar nada de lo que ya hay. Si un parte de la copia tiene el mismo número que uno tuyo pero distinto contenido, se conserva el tuyo y te aviso del conflicto. Tus ajustes no se tocan, salvo que no tengas ningún parte: entonces se recupera la cabecera de la copia, manteniendo la letra de serie de este dispositivo.</p>
     </div>
   </section>
 </main>
@@ -1085,6 +1095,7 @@ function renderLista() {
     return `${numeroCompleto(p)} ${p.numero} ${p.cliente} ${p.localizacion}`.toLowerCase().includes(q);
   });
   const pendientes = partes.filter((p) => !p.facturado).length;
+  actualizarAvisoCopia();
   $("resumen-lista").textContent = partes.length
     ? `${partes.length} parte(s) guardados en esta tablet · ${pendientes} pendiente(s) de facturar · siguiente número: ${siguienteCompleto()}`
     : "";
@@ -1455,6 +1466,13 @@ function abrirAjustes() {
   $("a-telefono").value = a.empresaTelefono;
   $("a-serie").value = a.serieLetra || "T";
   $("a-minimo").value = Number.isInteger(a.numeroMinimo) && a.numeroMinimo > 0 ? a.numeroMinimo : 1;
+  const anios = [...new Set(datos.partes.map((p) => p.anio || anioDeFecha(p.fecha)))].sort((x, y) => y - x);
+  const sel = $("export-anio");
+  const elegido = sel.value;
+  sel.innerHTML = `<option value="">Todos los años (${datos.partes.length} parte(s))</option>` +
+    anios.map((anio) => `<option value="${anio}">${anio} (${datos.partes.filter((p) => (p.anio || anioDeFecha(p.fecha)) === anio).length} parte(s))</option>`).join("");
+  if ([...sel.options].some((o) => o.value === elegido)) sel.value = elegido;
+  actualizarAvisoCopia();
   mostrar("ajustes");
 }
 $("form-ajustes").addEventListener("submit", (ev) => {
@@ -1477,19 +1495,111 @@ $("form-ajustes").addEventListener("submit", (ev) => {
       siguienteAnio: datos.ajustes.siguienteAnio || null,
       numeroMinimo: minimo,
       serieLetra: serie,
+      ultimaExportacionAt: datos.ajustes.ultimaExportacionAt || null,
     };
     guardarDatos();
     aviso("ok", `Ajustes guardados. Siguiente número de parte: ${siguienteCompleto()}.`);
   } catch (e) { aviso("error", e.message || String(e)); }
 });
-$("btn-exportar").addEventListener("click", () => {
-  try {
-    const copia = { aplicacion: "albaranes-master-core", version: 1, exportadoAt: new Date().toISOString(), ...datos };
-    descargarBlob(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }),
-      `copia-albaranes-master-core-${hoyISO()}.json`);
-    aviso("ok", `Copia exportada con ${datos.partes.length} parte(s). Guárdala fuera de la tablet.`);
-  } catch (e) { aviso("error", e.message || String(e)); }
-});
+// Clave de identidad de un parte para fusionar copias sin duplicar:
+// año+serie+número. Los partes antiguos sin año ni serie usan su número.
+function claveParte(p) {
+  return (p.anio && p.serie) ? `${p.anio}|${String(p.serie).toUpperCase()}|${p.numero}` : `legacy|${p.numero}`;
+}
+function contenidoParte(p) {
+  const copia = { ...p };
+  delete copia.id;
+  return JSON.stringify(copia);
+}
+// Plan de fusión: qué partes de la copia son nuevos, cuáles ya están
+// idénticos y cuáles chocan (mismo número, distinto contenido).
+function planFusion(actuales, importados) {
+  const porClave = new Map(actuales.map((p) => [claveParte(p), p]));
+  const nuevos = [], identicos = [], conflictos = [];
+  for (const p of importados) {
+    const clave = claveParte(p);
+    const existente = porClave.get(clave);
+    if (!existente) { nuevos.push(p); porClave.set(clave, p); }
+    else if (contenidoParte(existente) === contenidoParte(p)) identicos.push(p);
+    else conflictos.push(p);
+  }
+  return { nuevos, identicos, conflictos };
+}
+const DIAS_AVISO_COPIA = 10;
+function diasDesde(iso) {
+  const t = Date.parse(iso || "");
+  return Number.isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : null;
+}
+function textoEstadoCopia() {
+  if (!datos.partes.length) return "Todavía no hay partes que copiar.";
+  const dias = diasDesde(datos.ajustes.ultimaExportacionAt);
+  if (dias === null) return "⚠ Aún no has exportado una copia completa desde este dispositivo. Haz una y envíatela por WhatsApp o correo.";
+  if (dias >= DIAS_AVISO_COPIA) return `⚠ Hace ${dias} día(s) que no exportas una copia completa. Toca hacer una y enviártela por WhatsApp o correo.`;
+  return dias === 0 ? "Última copia completa: hoy. 👍" : `Última copia completa: hace ${dias} día(s).`;
+}
+function actualizarAvisoCopia() {
+  const texto = textoEstadoCopia();
+  const dias = diasDesde(datos.ajustes.ultimaExportacionAt);
+  const toca = datos.partes.length > 0 && (dias === null || dias >= DIAS_AVISO_COPIA);
+  const enLista = $("aviso-copia");
+  if (enLista) {
+    $("aviso-copia-texto").textContent = toca ? texto : "";
+    enLista.classList.toggle("oculto", !toca);
+  }
+  const enAjustes = $("estado-copia");
+  if (enAjustes) { enAjustes.textContent = texto; enAjustes.classList.toggle("rojo", toca); }
+}
+function archivoCopia(anio) {
+  const partes = anio ? datos.partes.filter((p) => (p.anio || anioDeFecha(p.fecha)) === anio) : datos.partes;
+  const copia = {
+    aplicacion: "albaranes-master-core",
+    version: 2,
+    exportadoAt: new Date().toISOString(),
+    serieDispositivo: serieActual(),
+    anioExportado: anio || null,
+    ajustes: datos.ajustes,
+    partes,
+  };
+  const nombre = `copia-albaranes-master-core-${serieActual()}-${anio || "todos"}-${hoyISO()}.json`;
+  return { archivo: new File([JSON.stringify(copia, null, 2)], nombre, { type: "application/json" }), total: partes.length };
+}
+async function exportarCopia(compartir, todo) {
+  const anio = todo ? null : ($("export-anio").value ? Number($("export-anio").value) : null);
+  const { archivo, total } = archivoCopia(anio);
+  if (!total) throw new Error(anio ? `No hay partes de ${anio} en este dispositivo.` : "Todavía no hay partes que exportar.");
+  const alcance = anio ? `de ${anio}` : "de todos los años";
+  const registrar = () => {
+    if (!anio) {
+      datos.ajustes.ultimaExportacionAt = new Date().toISOString();
+      guardarDatos();
+      actualizarAvisoCopia();
+    }
+  };
+  if (compartir && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try {
+      await navigator.share({
+        files: [archivo],
+        title: "Copia de seguridad · Albaranes Master Core",
+        text: `Copia de seguridad de albaranes Master Core ${alcance} (${total} parte(s), serie ${serieActual()}, ${fechaCorta(hoyISO())}). Guárdala fuera del dispositivo.`,
+      });
+      registrar();
+      aviso("ok", `Copia ${alcance} compartida con ${total} parte(s).${anio ? " Ojo: no cuenta como copia completa para el aviso." : ""}`);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") { aviso("info", "Compartir cancelado. No se ha enviado nada."); return; }
+      // Si compartir falla por otra causa, caer a descarga.
+    }
+  }
+  descargarBlob(archivo, archivo.name);
+  registrar();
+  aviso("ok", (compartir
+    ? `Este navegador no deja compartir el archivo directamente: he descargado ${archivo.name} con ${total} parte(s) ${alcance}. Envíatelo por WhatsApp o correo desde Descargas.`
+    : `Copia ${alcance} descargada (${archivo.name}) con ${total} parte(s). Guárdala fuera de este dispositivo.`) +
+    (anio ? " Ojo: no cuenta como copia completa para el aviso." : ""));
+}
+$("btn-exportar-ahora").addEventListener("click", () => exportarCopia(true, true).catch((e) => aviso("error", e.message || String(e))));
+$("btn-compartir-copia").addEventListener("click", () => exportarCopia(true).catch((e) => aviso("error", e.message || String(e))));
+$("btn-exportar").addEventListener("click", () => exportarCopia(false).catch((e) => aviso("error", e.message || String(e))));
 $("input-importar").addEventListener("change", async (ev) => {
   const archivo = ev.target.files[0];
   ev.target.value = "";
@@ -1498,18 +1608,48 @@ $("input-importar").addEventListener("change", async (ev) => {
     const parsed = JSON.parse(await archivo.text());
     if (!parsed || !Array.isArray(parsed.partes) || !parsed.ajustes) throw new Error("Ese archivo no parece una copia de albaranes Master Core.");
     for (const p of parsed.partes) {
-      if (!p || !Number.isInteger(p.numero) || typeof p.cliente !== "string") throw new Error("La copia contiene un parte con datos incompletos; no he importado nada.");
+      if (!p || !Number.isInteger(p.numero) || p.numero <= 0 || typeof p.cliente !== "string") throw new Error("La copia contiene un parte con datos incompletos; no he importado nada.");
       p.id = p.id || nuevoId();
       p.materiales = Array.isArray(p.materiales) ? p.materiales : [];
       p.jornadas = Array.isArray(p.jornadas) ? p.jornadas : [];
       p.firmaTrazos = Array.isArray(p.firmaTrazos) ? p.firmaTrazos : [];
       p.facturado = !!p.facturado;
     }
-    if (!confirm(`Importar ${parsed.partes.length} parte(s) sustituyendo los ${datos.partes.length} actuales y los ajustes?`)) return;
-    datos = { ajustes: { ...AJUSTES_DEFECTO, ...parsed.ajustes }, partes: parsed.partes };
+    const plan = planFusion(datos.partes, parsed.partes);
+    const listaConflictos = plan.conflictos.slice(0, 8).map((p) => numeroCompleto(p)).join(", ")
+      + (plan.conflictos.length > 8 ? "…" : "");
+    const recuperarAjustes = datos.partes.length === 0;
+    const resumen = [
+      `La copia trae ${parsed.partes.length} parte(s).`,
+      `Nuevos que se añadirían: ${plan.nuevos.length}.`,
+      plan.identicos.length ? `Ya los tienes idénticos (se omiten): ${plan.identicos.length}.` : "",
+      plan.conflictos.length ? `Conflictos (mismo número, distinto contenido; se conserva lo tuyo y no se importan): ${plan.conflictos.length} — ${listaConflictos}.` : "",
+      recuperarAjustes
+        ? "Como no tienes ningún parte, también se recupera la cabecera de la copia, manteniendo la letra de serie de este dispositivo."
+        : "Tus partes y ajustes actuales no se borran ni se sustituyen.",
+      "",
+      "¿Fusionar la copia?",
+    ].filter(Boolean).join("\n");
+    if (!confirm(resumen)) { aviso("info", "Importación cancelada. No se ha tocado nada."); return; }
+    if (!plan.nuevos.length && !recuperarAjustes) {
+      aviso("info", `Nada que importar: ${plan.identicos.length} parte(s) ya estaban idénticos${plan.conflictos.length ? ` y ${plan.conflictos.length} en conflicto (${listaConflictos}), conservando los tuyos` : ""}.`);
+      return;
+    }
+    const idsUsados = new Set(datos.partes.map((p) => p.id));
+    for (const p of plan.nuevos) {
+      if (idsUsados.has(p.id)) p.id = nuevoId();
+      idsUsados.add(p.id);
+      datos.partes.push(p);
+    }
+    if (recuperarAjustes) {
+      datos.ajustes = { ...AJUSTES_DEFECTO, ...parsed.ajustes, serieLetra: datos.ajustes.serieLetra, ultimaExportacionAt: null };
+    }
     guardarDatos();
     abrirAjustes();
-    aviso("ok", `Copia importada: ${datos.partes.length} parte(s). Siguiente número: ${siguienteCompleto()}.`);
+    aviso(plan.conflictos.length ? "info" : "ok",
+      `Copia fusionada: ${plan.nuevos.length} parte(s) añadidos, ${plan.identicos.length} ya estaban` +
+      (plan.conflictos.length ? `, ${plan.conflictos.length} en conflicto no importados (${listaConflictos}); se conservan los tuyos` : "") +
+      `. Total en este dispositivo: ${datos.partes.length}. Siguiente número: ${siguienteCompleto()}.`);
   } catch (e) { aviso("error", e.message || String(e)); }
 });
 

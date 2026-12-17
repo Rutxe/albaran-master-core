@@ -8,3 +8,4 @@ App web de partes de trabajo y albaranes para Master Core, pensada para tablet e
 - Los partes se guardan en la propia tablet, con numeración año-serie-número editable: el parte nuevo propone el primer número libre de la serie y el año, reutilizando los huecos de partes borrados.
 
 Los datos de cabecera se configuran en Ajustes dentro de la app.
+- Copia de seguridad en Ajustes: exporta los partes de un año concreto o de todos los años, con los ajustes, a un JSON con fecha, compartible por WhatsApp/correo o descargable; avisa en rojo en la app, con botón directo a exportar, si hace 10 días o más que no se exporta una copia completa; al importar, fusiona sin duplicar por año-serie-número y avisa de conflictos sin borrar lo existente.
