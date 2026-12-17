@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albaranes · Master Core</title>
+<meta name="theme-color" content="#173a5a">
+<style>
+:root{--navy:#173a5a;--azul:#1d5f9e;--borde:#b9c9d8;--fondo:#eef3f8;--tinta:#12212f;--gris:#5b6d7d;--ok:#177245;--mal:#b3261e;--aviso:#fff4d6}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--fondo);color:var(--tinta);font-size:19px;line-height:1.4}
+header.top{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
+header.top img{height:56px;background:#fff;border-radius:8px;padding:4px 8px}
+header.top h1{font-size:26px;margin:0;flex:1}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 90px}
+button,.boton{font:inherit;font-weight:bold;border:2px solid var(--navy);background:#fff;color:var(--navy);border-radius:12px;padding:14px 20px;min-height:58px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:active,.boton:active{transform:translateY(1px)}
+.primario{background:var(--azul);border-color:var(--azul);color:#fff}
+.verde{background:var(--ok);border-color:var(--ok);color:#fff}
+.peligro{border-color:var(--mal);color:var(--mal)}
+.pequeno{min-height:48px;padding:9px 14px;font-size:17px}
+header.top button{background:transparent;color:#fff;border-color:#fff}
+.tarjeta{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:20px;margin:0 0 18px;box-shadow:0 2px 8px rgba(23,58,90,.08)}
+h2{font-size:24px;margin:0 0 14px;color:var(--navy)}
+label{display:block;font-weight:bold;margin:0 0 6px;color:var(--navy)}
+input,textarea,select{font:inherit;width:100%;padding:14px;border:2px solid var(--borde);border-radius:10px;background:#fff;color:var(--tinta)}
+input:focus,textarea:focus{outline:3px solid #9ec7ea;border-color:var(--azul)}
+textarea{min-height:110px;resize:vertical}
+.fila{display:grid;gap:16px;margin-bottom:16px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:1fr 1fr 1fr}.c-num{grid-template-columns:180px 1fr 220px}
+.ayuda{color:var(--gris);font-size:16px;margin:4px 0 0}
+.barra{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
+.barra .crece{flex:1;min-width:220px}
+.parte{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.parte .info{flex:1;min-width:240px}
+.parte .num{font-size:24px;font-weight:bold;color:var(--navy)}
+.estado{font-weight:bold;border-radius:999px;padding:6px 14px;font-size:16px}
+.pendiente{background:#fde8c8;color:#7a4b00}.facturado{background:#d7f0e0;color:var(--ok)}
+table{width:100%;border-collapse:collapse}
+th{color:var(--navy);text-align:left;font-size:16px;padding:6px}
+td{padding:5px;vertical-align:top}
+td input{padding:11px 9px}
+.jornada{border:1px solid var(--borde);border-radius:12px;padding:14px;margin-bottom:14px}
+.jornada .fila{margin-bottom:10px}
+.check{display:flex;align-items:center;gap:10px;font-weight:bold;color:var(--tinta);min-height:52px}
+.check input{width:30px;height:30px;flex:none}
+.radio-fila{display:flex;gap:14px;flex-wrap:wrap}
+.radio-fila label{border:2px solid var(--borde);border-radius:12px;padding:12px 20px;display:flex;gap:10px;align-items:center;cursor:pointer;color:var(--tinta)}
+.radio-fila input{width:28px;height:28px}
+#lienzo-firma{width:100%;height:320px;border:3px dashed var(--azul);border-radius:14px;background:#fff;touch-action:none;display:block}
+#aviso{display:none;border-radius:12px;padding:16px 18px;margin:0 0 18px;font-weight:bold}
+#aviso.ok{display:block;background:#d7f0e0;color:#0d4d2c}
+#aviso.error{display:block;background:#fbe3e1;color:var(--mal)}
+#aviso.info{display:block;background:var(--aviso);color:#6b4e00}
+.caja-aviso{background:var(--aviso);border:1px solid #e3c96a;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.totales{font-size:20px;font-weight:bold;color:var(--navy)}
+#vista-previa{max-width:100%;border:1px solid var(--borde);border-radius:10px;display:none;margin-top:14px}
+.vacio{text-align:center;color:var(--gris);padding:40px 10px;font-size:20px}
+.oculto{display:none!important}
+@media(max-width:760px){.c2,.c3,.c-num{grid-template-columns:1fr}body{font-size:18px}header.top h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img id="logo-top" alt="Master Core">
+  <h1>Albaranes Master Core</h1>
+  <button id="btn-inicio" type="button">Partes</button>
+  <button id="btn-ajustes" type="button">Ajustes</button>
+</header>
+<main>
+  <div id="aviso" role="alert"></div>
+
+  <!-- LISTA -->
+  <section id="vista-lista">
+    <div class="barra">
+      <button id="btn-nuevo" class="primario" type="button">＋ Nuevo parte</button>
+      <div class="crece"><input id="buscador" type="search" placeholder="Buscar por número, cliente o localización…" aria-label="Buscar partes"></div>
+      <select id="filtro-estado" aria-label="Filtrar por estado" style="width:auto">
+        <option value="">Todos</option>
+        <option value="pendiente">Pendientes de facturar</option>
+        <option value="facturado">Facturados</option>
+      </select>
+    </div>
+    <p class="ayuda" id="resumen-lista"></p>
+    <div id="lista-partes"></div>
+  </section>
+
+  <!-- FORMULARIO -->
+  <section id="vista-form" class="oculto">
+    <div class="barra">
+      <button id="btn-volver" type="button">← Volver a la lista</button>
+      <h2 id="titulo-form" style="margin:0"></h2>
+    </div>
+    <form id="form-parte" novalidate>
+      <div class="tarjeta">
+        <div class="fila c-num">
+          <div><label for="f-numero">Parte nº</label><input id="f-numero" type="number" inputmode="numeric" min="1" step="1">
+            <p class="ayuda">Sale solo, pero puedes cambiarlo.</p></div>
+          <div><label for="f-cliente">Cliente *</label><input id="f-cliente" type="text" placeholder="Nombre o empresa" autocomplete="off"></div>
+          <div><label for="f-fecha">Fecha</label><input id="f-fecha" type="date"></div>
+        </div>
+        <div class="fila">
+          <div><label for="f-localizacion">Localización</label><input id="f-localizacion" type="text" placeholder="Dirección o planta donde se ha trabajado" autocomplete="off"></div>
+        </div>
+        <div class="fila c2">
+          <div><label for="f-telefono">WhatsApp del cliente (opcional)</label><input id="f-telefono" type="tel" placeholder="6XX XXX XXX" autocomplete="off">
+            <p class="ayuda">Solo para enviarle el parte. No se imprime.</p></div>
+          <div><label for="f-email">Correo del cliente (opcional)</label><input id="f-email" type="email" placeholder="cliente@empresa.com" autocomplete="off">
+            <p class="ayuda">Solo para enviarle el parte. No se imprime.</p></div>
+        </div>
+        <div><label for="f-trabajo">Trabajo realizado</label><textarea id="f-trabajo" placeholder="Qué se ha hecho…"></textarea></div>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Materiales empleados</h2>
+        <table><thead><tr><th style="width:110px">Cant.</th><th>Descripción</th><th style="width:150px">Total</th><th style="width:64px"></th></tr></thead>
+        <tbody id="filas-materiales"></tbody></table>
+        <div class="barra" style="margin-top:14px">
+          <button id="btn-mas-material" type="button">＋ Añadir material</button>
+          <span class="totales" id="suma-materiales"></span>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Jornadas</h2>
+        <div id="filas-jornadas"></div>
+        <div class="barra">
+          <button id="btn-mas-jornada" type="button">＋ Añadir jornada</button>
+          <span class="totales" id="totales-jornadas"></span>
+        </div>
+        <div class="fila c2">
+          <div><label for="f-desplazamiento">Desplazamiento / Km total</label>
+            <input id="f-desplazamiento" type="text" inputmode="decimal" placeholder="Automático (suma de km)">
+            <p class="ayuda">Déjalo vacío y se suma solo. Escribe algo si quieres otro total.</p></div>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Cierre del trabajo</h2>
+        <label>Trabajo terminado</label>
+        <div class="radio-fila" id="f-terminado">
+          <label><input type="radio" name="terminado" value="si"> Sí</label>
+          <label><input type="radio" name="terminado" value="no"> No</label>
+          <label><input type="radio" name="terminado" value=""> Sin marcar</label>
+        </div>
+        <div class="fila c2" style="margin-top:16px">
+          <div><label for="f-continuacion">Fecha continuación (si no está terminado)</label><input id="f-continuacion" type="date"></div>
+        </div>
+        <div><label for="f-observaciones">Motivo / observaciones</label><textarea id="f-observaciones" style="min-height:80px"></textarea></div>
+        <label class="check" style="margin-top:10px"><input id="f-facturado" type="checkbox"> Facturado (si no, queda pendiente de facturar)</label>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Firma del cliente</h2>
+        <p>Que el cliente lea el parte y firme aquí con el dedo:</p>
+        <canvas id="lienzo-firma" width="1000" height="360"></canvas>
+        <div class="barra" style="margin-top:14px">
+          <button id="btn-borrar-firma" type="button">Borrar firma</button>
+          <span class="ayuda" id="estado-firma"></span>
+        </div>
+        <div><label for="f-firmante">Nombre de quien firma</label><input id="f-firmante" type="text" placeholder="Nombre y apellidos" autocomplete="off"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Guardar y enviar</h2>
+        <div class="barra">
+          <button id="btn-guardar" class="primario" type="submit">💾 Guardar parte</button>
+          <button id="btn-compartir" class="verde" type="button">📤 Compartir PDF</button>
+          <button id="btn-descargar" type="button">⬇ Descargar PDF</button>
+          <button id="btn-previa" type="button">👁 Vista previa</button>
+        </div>
+        <div class="barra">
+          <button id="btn-whatsapp" type="button">Enviar por WhatsApp</button>
+          <button id="btn-correo" type="button">Enviar por correo</button>
+        </div>
+        <div id="enlaces-envio"></div>
+        <img id="vista-previa" alt="Vista previa del parte en PDF">
+        <p class="ayuda">«Compartir PDF» abre el menú del móvil/tablet con el PDF ya adjunto (WhatsApp, correo…). Si tu navegador no lo permite, se descarga el PDF y te dejo el enlace directo para adjuntarlo.</p>
+      </div>
+    </form>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="vista-ajustes" class="oculto">
+    <div class="barra"><button id="btn-volver-ajustes" type="button">← Volver a la lista</button><h2 style="margin:0">Ajustes</h2></div>
+    <form id="form-ajustes" novalidate>
+      <div class="tarjeta">
+        <h2>Cabecera de empresa (sale en el PDF)</h2>
+        <div class="fila"><div><label for="a-nombre">Nombre</label><input id="a-nombre" type="text"></div></div>
+        <div class="fila c2">
+          <div><label for="a-dir1">Dirección, línea 1</label><input id="a-dir1" type="text"></div>
+          <div><label for="a-dir2">Dirección, línea 2</label><input id="a-dir2" type="text"></div>
+        </div>
+        <div class="fila c2">
+          <div><label for="a-email">Correo</label><input id="a-email" type="email"></div>
+          <div><label for="a-telefono">Teléfono</label><input id="a-telefono" type="tel"></div>
+        </div>
+        <p class="ayuda">Si dejas la dirección vacía, no sale en el PDF.</p>
+      </div>
+      <div class="tarjeta">
+        <h2>Numeración</h2>
+        <div class="fila c2"><div><label for="a-siguiente">Siguiente número de parte</label>
+          <input id="a-siguiente" type="number" inputmode="numeric" min="1" step="1">
+          <p class="ayuda">El próximo parte nuevo llevará este número. Si borras un parte mal hecho, corrige aquí el número para reutilizarlo.</p></div></div>
+      </div>
+      <div class="barra"><button class="primario" type="submit">💾 Guardar ajustes</button></div>
+    </form>
+    <div class="tarjeta">
+      <h2>Copia de seguridad</h2>
+      <div class="caja-aviso"><strong>Ojo:</strong> los partes se guardan solo en esta tablet (en el navegador). Si se borran los datos del navegador o cambias de tablet, se pierden. Exporta una copia de vez en cuando y guárdala donde quieras.</div>
+      <div class="barra">
+        <button id="btn-exportar" type="button">⬇ Exportar copia (JSON)</button>
+        <label class="boton" for="input-importar">⬆ Importar copia (JSON)</label>
+        <input id="input-importar" type="file" accept="application/json,.json" class="oculto">
+      </div>
+      <p class="ayuda">Importar sustituye todos los partes y ajustes actuales por los de la copia. Te pediré confirmación antes.</p>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const LOGO_SRC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAEgAoMDASIAAhEBAxEB/8QAHQAAAgIDAQEBAAAAAAAAAAAAAAEGCAQFBwIDCf/EAFUQAAEDAwEEBAUOCgkDBAIDAAEAAgMEBREGBxIhMRNBUZEIFyJTYRQVMkJVcXOSk6GxwdHhFhgjNUNFUlRygSQlJzM0NmJj8CZWdGSCg7I3RHXC8f/EABsBAQABBQEAAAAAAAAAAAAAAAAFAQIDBAYH/8QAOhEAAQQCAAQEBAUDAwQCAwAAAQACAwQFERIhMVEGExRBFSIyYRYjUnGRM1OhJTSBQsHR8AexJHKi/9oADAMBAAIRAxEAPwC5SSa8lETygJIRF6SKAUFESTCSeERBSCF8KyqipYjJI4ADtKqASdBUJAGyshGeCib9b21tV0O8OeM7yklBVxVcLZYnAhwzwKyy1pYht7dLBFaimJDHbWHqW6MtVvNS8jHIZXM5Nc3QzvmbSEwsdzzwU22m0MtdYOii9kHZXJZbmKS1VFFJSTb54b26cLocNUhlh4i3iO9fsFx3iW7Zin4Wv4Wgb/crtGkr3Hd6FknAPIy5o6lt6iJs0RY4Agrlmx65QiV8b3Bp3cYJXVgQ5uQc8FEZKt6WyWt6LoMJcN6k17+Z91xnaFQCgvUDIXFomdkgKfaCt8UFujmAG+4cSobtadu36g99T7RhzZofeUpfkecfGd9VzGFqxszVjQ6dP8LZXSsZRUjpnEcO1c+q9WXGeokNLTF8cR4kFSbX0jWWaUFwH81AtN3emggrIjA5xeMZHXyWHG1mmEyFvEVl8R5CVtptdsnA3W9qc6R1GbjiKZoY/GSFKgchc10NTySXR1S2NzIy3gCFL7/eoLZSFznjeA5A8VqXqwFjgiHVSmEyT/QedaPT37r7X68QW6mc5z272OAK590lfqa4nDXthPWOS+YNbqW4c3dCHciOpdGsFogtlK1jGAOHWFtkR46PvIf8KFPqPEdjX0wN/wD6WnpNJQsjZvO6uIwtjO+jslGSCxpA719r7eKe207nve3IGcZXHNZaqnuEr2RPduA8AqUqtjIO+c/KsuXvY7w/H+Q0eYeiNfavkqHvZG8gcsAp7L9OTXOs9XVLXbrXbwz1qOabsFVqC7saWnoyeJI4Kw2mrVDardFDEwNcGgOx1qbylmLHVxXh+oqF8L4ybKWDet81sKWBkEIjYAAOxfVIJlcOTs7K9VAAGgkhMJFFVPkEZSymAiJIQnlESTzwQkiIT4BJCImeSAhJETISCfJAREIHFBSREdafMpJgIiXJMIKByREZSPNNCImvKZSRE0ZST4IiOaEckBERwRlGAjCIgoQUkRMIKAjKIjKCjKR5oiAnkJIRE0k8I4IiSE8JIiE8JYQiIQhNES5IQhEQnzSQiL0hCERI8kBBQERI80IKMIiYQUkZxxPJEQjPpWqvF9oLdE501QxpA5ErmGqdqkcL3MpWB+OtpUhTxlm2dRtUbdy1amNyOXZFAdrVXPT2tojJAL8HB6uCytnWopr3TGSSMtwM8VvNT2aO7UToX4B4kFXQs9FbAmHQqyaT19MmE9RyXEprPbfwaqLmKmb1Qw8BvH0+lSrZRq+ka00dTOcgBrclYEmzu4urDB6ulFO4kluOH0LDvmzuutkYnoZ5C8cfIC6qSWnbjMMkuyen2XIRwXaconii0G8iO67e10NXFwIc09q01x0tbqyN7XMA3uxq43ZdaXmwTimuEEzmtPsnldW0vrW3XSJodNGx5HLKgLOLt0fnjO29wuirZSnkRwSjTuxXMtS2iu0lePVkDXNgc/gcnkunaC1LFeaBuXgycuCNocNLV2GSQtbIGsJBXP8AYpI41ZbvHd3jw/mt6RwyFAyyD5me6iIIXYrKCGE/I/nrssjbFLu6htw7T9q6Fo+VsenY5SeDWknuXMttkm7qO2DtP2qf6dcfwLc4H9C76FZdZvHQff8A8rJQHl5Sy8f+8goZrPUEt6uht9E7fYeB9/kpVpbSFPHRxzThwe5uSufbOdyfUzjLhx6V3P8AiXTNRaro7VSdEx7HP3cAZ5LJkGyQ8NSuFG4ZkFrzMjeO+fIH2X3vdxt+nqE7rg1wBA4Bc5pn1+rLuOZh3iOBWtmrqrVV6MW+9rCQcfzXYNIWGntNC0BrS8gHexxVsgZi4tu5yH/Cq1kniCwGM+WBv+Vkaes0NspWNDfKA45C8aov9LZqJ0s0gaRwWLrLUkNnonuBa5+6cDKrnrTVVzvVa8gStjJ9jngtXGYqXISeZKflU3lMrDioPIrj5vb7KQaq1bPdqxzWyeRkgYKzNLafluZa+QZYeOcrlbqipgO/JG4e+s+j1hW0rd2Gd7B6Cu4fSLIeCuQF5U+J09nzrQLlZfTlLabDAN5wDh2gLe0+oLbPII4pcuJwqx2K6X/UFY2KGeoId1gruWjbI+2UjZauYySOGcO5ris1TgpMMtmTbl6V4fv2bHDBXh4WBT1sjSAcr6cwtfQ78p3zkNPILYDkuUrzec3jA0F3Dm8J0kmjgucbSNpNLpKZ8czWHdOOJW2yN0h01Y3vDBsro5wgLgUXhCWt0gaWQgfxfeum6G11atTQh1NURF+MlrTyWSStLGNuCsZMx50CphhBCAchBWBZUkwjCROBxREckZUH17tCtemI/wAtPEX49iSubnwhbZvY6OL433rYjqyyDbQsL52MOiVYHqRhQDZntAptYQdLA1oG9u8Cp/lYXsLDwuWRrg4bCEkZT4YyVarkkzhQnXO0G0aZiPTVMJkHNpPFc9pPCAtMtWI3CENzjO996zsrSvGwFidMxp0Su7r0tBpTU9t1DRieiqI5OGSGnkt8FhLS06KyAg9EFHUgoBVFVLihaLVOqLdYKUzVlTHHjPBxXJrpt/tNPUOjjELwCRkO+9Zo68kn0hYnzMZ1K7tlCr5+MNbPNxfG+9H4w1t83F8b71m9DN+lWeqj7qwYQq/fjDW3zcXxvvWfYtulFdK+OmihjJe4DgfvVDSmA2QqizGTra7llGeC5hrbajR6dh3p2sDsA4JUM/GFtg/RxfG+9WsqSvGwFV1iNp0SrBZT6lXv8Ya2ebi+N96Pxhrb5uL433q/0M3ZW+qj7qwaYVfPxhrZ5uL433oHhDW0nAji+N96ehm7J6qPurBox6VzjRu0aK/2Ce6Mha1kTt04Pv8A2KHXbb3bqG4TUro4iY3YPH71jbVlcSAOiuM7ANkrvH80lXw+EPbfNxfG+9A8Ie2+bi+N96yehm7K31MfdWDTzhV8HhDW3zcXxvvR+MNbPNxfG+9PQzdk9VH3VgwUiuD2fb1QXC4RUscMZdI7AwfvXQtS63is+mobtMxobIeRKxPrSMIBHVXtmY4bBU2KBzVfX+ELbWvc3o4uBx7L70vxh7b5qL433rL6GbsrPUx91YTKOCr3+MNbfNxfG+9H4w9t83F8b709DN2T1MfdWDTCr3+MPbfNxfG+9bGy7fLRV1LYpOhYD1l33qhpTAb0qizGfddzRhafTWoKC+UgnoqiOUYGd08lt8rVIIOiswOxsJlHNA4pqiqhCEIi8lATKSInhGUZXwr5DFSSyDm1pKqBs6VCdDa+dbX01IwvmlY0DtcAuZ662qUFA19NRdJ0x4AtORlc62sayuD7rJRxvLWdrXYUZ0TSUd3uTfXGoeCXdZyu6xvhqKKIWbPMddBcNkvEcskprVuR6bKzrpetQaike9zpHs5+wKwrFputuleKdsjI3n9vgrG6V0paaa2fkGNkD2EZc0KF6o0TXUd2Nba4nOwDjBwFtQeIIS50MQDNdFo2PDswa2aUl5PVYmyu41Vnukltq52u8vcbungu4hwLcgg+8VWWvtGpLNWC5GmdwdvuJJU80TtNimY2C5SMjcBxUVmcY+0fUQad30pbC5JtQenn23ttSbaJraLTcnQFkpkc3ILQcJ6R1xbb7AGPcWvxx33Y+lanVtTpXUcjTNW/lC3AAH3qF3XRNZbmC4Wh0z4x5Q8ogYWKtRpyV2xygsk7lZbV65HYMkRD4+wXU9SaTsd6gc6SONzjyO8FyDUWjr3p2qNTbpGdG0kgMGeH8inadW6kmn9bIod+dgyRvccKYaT1FVTVrKC8QRtfIcAOGVuQxXccCC4Ob2+y0JpaOSIPCWu7/dQlu0C4R22aguplf5Ba3ySMFbvYXN0lUHdRcT86ke0TQ9vqKCWuhGHlpdgNwFotiVG6lmy8YDXFZpbNWfHSOgbwk9QteOGxWyUTLDt9ivltxa52prUQOv7V0KwHd0M8/wCw76FAtr1ytj75ROdMMxnj6FMdPXehqtGTMp5Q4iB//wBVH2w40IBrp/5W5Rna/JWQP/eQXMtmtQ86kfunj0z/AP7LbdFS1l9nbdGFzRJ5OeC0Gx+RsmrnA8fy7/8A7LruoNE09xLZo3PY48Tu8FIZG1HXtkPOtjqo2jjZbFMGMb0TyPuofZKelpdYSR2+MiMAYxxHMrsTJWR0jHSODQGjmcKHWbT9DpyA1dVK7eAPF3Fc+2j7UGAvorfK1wxjI4KGlgflZ2th5ge6nKbm4eu983Ik7ACm+qqvS9TMWV8XTEH2rh9i0VPadEz5cy3vaAM5JGPoXMtMGuvNf0z3vLN7LvKPALZbR9WU9htrrdRyAyjt5qYdjDARCx5J/fkFzEWWmtzmQxtDP25lRzatcrNDVep7ZGWNGQeOVD9LWmsvlxZDAxxaXDJ3TheNNWe56wvIETHSMe/yjk8FZbQukbfpK2MkmaPVBbgh7c4Kuy2cr4Sr8zuYUrjsLLk5+It5FZmgNJ0Gl7YyeeNvTjByCFKKB0tfUbx9g08M9i08Mk11qw1vsPQpZRinoYAHuwccV4e/Jz+ILZnmdqFp/lenx0IsZCIox8y2ETBGwNHBfQLDgroZ37sTsrMHJdXBLHI38s7C0nNc0/MkVULwxPzhP/H9at8VUHwxPzhP/H9al8Z/XC0rv9IqsWcFT7ZLr64aVvsDmTlsD3gSAdYUCYxz37rRklenxyQuBcMHqXUSMa8cLlBscWnYX6Y6B1bb9UWeKtpHjygBgu48lKFQ7wfNpM2n7nDR1U+IOXlOV3NO3aC622KpheHBzAeC5O5VNd/2U9XnErfutmVFtomqqLTNimrJ5WgtHIOGeS2mprzTWa2y1VRIGBrCRlUd8IDaZV6ku8tHTzf0biCWuxyVaVQzv+yWbAib91F9q+t6zU98nc6YuhbIdwHsUEB4he2RSShzwC7HMr5jmusja1jeEKBe4uOyra+Bj+aT8P8AWVabqVWvAw/NJ+H+sq03NcnkP67lPVP6QSCjO0PUtPp2wz1b5A1zG5HHipFVytgp5JXnAa0nuCpn4TO0r1xr5LZQz70YBY/BxxCsp1zPJr2VbE3lN2uXbWNZVmo9Q1L3TF0RfloUHa5zXbw5rItdNLcrnDTtBc6V4aurai2Q19t0j66vgkDvTnsXVcccIDFCcL5CXLK8HjaRWWG+Q0E9QRTyyeUPQryWS5090oI6qncCx4yOOV+XUMk1vuG80lr43dRVwvBi2isr6SK1VM4L42dZyVFZSpsea1b1Kxo8DlZFfCslEFM+V3JoyV9WEOaHDkRlYGpA51kqgz2RZwUCOZ0pQ9FSjwnNd19ZrGss8U59Txuy1v8AM/YuKU0FRX1IjiY58jjya3JUt24skj2i17ZM73Dn75WVsMuVqteuKOqupYIGHyt9oI5jtXYRARQAtHsuek/Ml+YqPN0he3NyKKo+Rcn+CF7/AHKo+Rcrs0+0nZyImjNDwHmWL34ytnHbQ/IMWl8Qm/trZ9JH+pUk/BC94/wVR8i5dZ8HbZ9W1N5nqa2lkaIAHt32EcvfVgm7Sdm5OCaH5BilGk9Y6NuUhjtUlPvnmGRtGe5YbF+ZzCODSyRVYw4Hi2qv+EZQ3W43t0FPTTujDAOERPJca/BG9/uVR8i5fpZLarZVHpJKKnkJ63RgrwbBaPc6k+Rb9iww5XymBvCsklHjdxbX5i3K1Vlv/wATDJH/ABMIWHGx0jw1oJJ7FZPwu6GlpHf0enii/K+0YB1rgOkWtffIQ4Aj0++puCfzYvM0o2WLgfwr6U+mLvPGHx0c7mkZBERKzrXoq91FfBGaOcAyNBzE7llX02XWO1yaVoXPoKVxMIyTED1qWssVqY4Obb6UEdkTfsUU/MEEjhW83HggHa5HpjSTNK7K54BGGOla159/B+1Ut15/muv+EX6LbS2NZpGqDWhoA5AehfnPrs/9WV/wivxTy9znFW3mhoaAtfbbdVXGXo6WJ8juxrSVtRpG94/wNR8i5dB8Gy+WOzanbPeTEItzHlsBHzqzI2kbOMeyofkWLantyRP4Ws2sMUDHt2XaVJfwRvf7jUfIuQdI3v8Acaj5Fyu2NpOzf9qh+QYmzaPs4c8NBoeP+wxYPiE39tZfSx/qVbthGzuvq9SU9TV0sjWxyA+Wwj6VYXwibLN4v6eipInOLHHg1uezsXTtLS2WvphU2yCn3SM5ZGB9Czb5NboKcOuLWGP/AFtBHzqLmuPkmDiOnstyOu1kZaD1X5rz6RvZnkIoqji4/oXdq8fgje/3Go+Rcv0GN40OCQY6PPwLUevGhvN0fyLVvjKv/Qtb0Lf1L8+fwRvf7jUfIuSOkL3+41HyLl+g/rxobzdH8i1HrvobH91R/ItVfir/ANCehb+pfntJpO9RsL3UVQABk/kXLUubPRz4c1zHt7RhfojfLvoX1qqQWUgzGeIhaqN7ZZbbNrOd9rc11P1EDHWtupcM5ILdLWsVxENg7XTvBi2jVtHqKmsU87iypkxjjjCuzGQ9ocCvzb2F73jOtAbz6Vfo7a8+omb3PCictG1soIW/QcSzRWSUDkhBUUt9NCQQiIRwSKERPgViXg4ttR8GVlBYl5/NlR8GVfH9YVr/AKSql66g9WazdBvbuftW2uGgLtaKOCvoppJd9m/5A5LV6reRtA/n9as9paniqdOUrJWggxDPBejZLKy4+CEs5gjmF5/QxUV6aUP5EHkVwbR20K7afqW09zjmkZwb5XUu36c1bar3CwiWIOIHk5Wg1ns2t90Y+SGH8oeK5NWadv8Ao+t6eHIjYc8MlRr48fmBxMPBIt0SXsRyeOONWTqaCgroCyWJkjHBcf2p6FhpWmtt27AHOxho5KU7MdUT3ODoql/ltAGCplqC1x3OidC9ueeFCQzT4q3wuPJSh9Nmqhewc/8Auq7Uen5m2Ge4OuwEkTsBvX1rpuyqpnulsno6kue1rMBxWsqtA1jZXwDcbTPJLgSpRpt9q02xtNkCR3knBCl8jdZZgLYzxOJ2OXRQdKD0M4fP8jdaOz1UI1Bp+ssWqJbhS0z5WluPICy9IWWur71FcKiJ8IjdycF1oSU1XT9Jhrm8+1QDXWuaWxxvipw5j8di1K+Qs2x5DWfPrW/stqxj6tR3qXSfJvYH3Un1RW0FNa3xzzxjDTwJXBNT65htcclJaxuvyfLYVHNV60u98qHRiRxYTw4FfPS2hbnfJmvMZ3XHjvBdDQw8VCIvtO/4XO5LIuyNgGJvMch3UWut1udxndPNJJJxzk9SVHqm9UEToYqyVjC3dLR2Lv1v2YWemoxFVsZ0r29TgoPrzZNVRMkqbYxhjGTw48FfF4gxtmQwAjkt34FerxiYtPNafYrf4KPUUUtXM1uXEkuPpVoDqm0xWn1X6shIazexvKiNwpq22VLmyMkY5pIzghfeXWl7NEaIznoy3dxk8lrZXENuyCUOW/i8iakZj0uvbYNq0twq5aC3SOawHg5p4FQnSFmuOoriwubJuudxeRwWBsy0bcNT3FhMbjFwJLgV3a9y2XZzp10MQDawsDgQR2K4WY6TRWqjblimrOtkz2Tpq0upK+36M0+IInRvqXxlpLTxBXG7VQXfWt/AHSua52d7GRjKymvuWvdSlvTM6IyeVvHHBWd2V6Is2m7fHumE1OOOHArUuX/QxkDm8rNQxrZ38buTVh6J05bdG2Rr3RRvqC0OyOYK+NyulTWzueQ4MJ4BTyu0+ytk33gFvVxUb1HT262xdGB5fLgV4D4vbkbpdLO/hYPbuvXcG2pABHE3blrKG6vpmYjy13atrb5665Shu+/BPNaCyW+a5VQEbfIJ6wuj2amo7bG1ri0PI48VzmBxli3p0zy2If8AG1IZOWKDk0betjZ6EUsDQ7i/rK2J6l84pGSNDmkEL6L2CtDHDEGR9Fxsj3PcS7qkqg+GL+cJ/wCP61b5VC8MQf1hP/H9al8Z/XC0bv8ASKrtpSJk19gjeMtJ4hdm2h7MHjR9HdqCLeLmF7wwclx3R3+Yaf31f7QNsguuz+ClnYHNkg3eSmMhO6BzXBR9SIStIK/O3NRRVXto3sd9Cs34Nu10UUfrXdpt7ecGtc88goV4RGzWTTl1mrKODFNnqC4zSzzUtQJYnFr2lZnNjuRLEHOrvVmPCQ2rCq37bbZ8hriCWHmFWlrZ6+rwA573nPzpVdTNVzmWVxc9xXZ/Bz2Z1Oo7rDc6mHNIDg5HHmqtbHTiQl9iRZ+kdmvqXQFxuldFlxg32bw9IXC69rW1bg0YC/QPala4LVs0rKWFm6GU2786/P25f4xyw4+czcTisluIR6AVrvAw/NJ+H+sq0biGtJJwBzVW/Aw/NJ+G+srvO0rUkOn7DUTvkDXdGS3ioW60uskBSNZwbCCVzTwltpbbBY5KGhm/pG8WncPHB4Kk1zrKi5V0lRK5z3yOLuPpUl2p6sn1NqCapfIXNcfrWVsg0hNqbUFPH0RdEXYdwU7WhbUh2eqjJpDPJoLqXgv7Mzc683O4w4jYA9m+Fa+9WO23Gzutr2Rlu5gN/ktBZ6Wi0XpSGnaAx7Y90KNWnWs5uwM0n5MnC4LN+J4q9prHHr/hdbisBNYruewch/lVW256Cq9L6glkbG50Mzy4EDgAonoLUdXp6+U9VBK5jekbvY6xlXk2vaTo9Y6VfUNjD5hF5BConrCxz2K8zUUrC3ozjku4x1ttuEbXK3K7q8i/QrZRrai1ZYIaiJ7A8NawtzxJwppMxssTmOGQQqG+Dpr6XTl6gopZi2nLskZ9KvLYLlFc7bDVRODg9m9zULeqmvJy6KRrTiVn3VTvCe2YVsl9qb7b4XyCV2N1jeXH71Xl9lu9JMf6JM1zT2L9ObrSUVVAYqzo9w/tED6VCa3ZzoipkL5DBvE5P5Rq3KuULGcLhvSwTUuJ22lfn+Ib8OUU/cn0N+81P3K+42YaF/2PlGpHZhoX/Y+Uatn4uz9Kwegd3VBZfXqFu9I2ZoHWQs7TWq7zZ7jFNBWysAcC4A81bna9s70dQ6Nraqk6HpWM8nD2qlt1jZFXSMj9iDwW7XsMtNPJa0sToSOav5sA1s7U2nYjO8vlzjJPFdW9Kqv4HErzQwsycbytQPYhc1djEcxAU1WeXRglVC8Mb2f/AMv1qvWjvz9D7/1qwvhj+z/+X61XnR35+h/51roaX+2UTZ/rr9F9lX+UaH4EfSpaSojsq/yjQ/Aj6VLVy8v1lTTPpCjG03/KdV731FfnNrz/ADZX/CL9Gdpv+Uqv3vqK/OTXh/6sr/hFOYbo5R2Q9lr7eytkkxRse53+kLY+pdQeZqO5dL8GG1Wa56qbFd9zotzPlOA+lWkGitnuOcPyjVt2L3kv4eHa14avmN4tqiBpNQeZqO5SfZtpe/6g1LDQubPECQd4j0q5P4FbPu2H5Rq2Vgsmi7JWtrKF8DZW8j0jVqvyZLSA1Zm0tHmVIdDWhtn0/SU2BvtiAce0rn/hRV1VQaNilpZnROLjxH8l0qK+2x7g1tXBnq/KBcn8K2VkuhoXRuDgXniDnsUVXBM7S4e63pteUdKmNTrDUInkAuc3sj1+lfP8L9Re6c/etLP/AIiT+M/SrObPtgtDftN0dwfAC6aIPJz6V000sUABeFDRMfIdNKr9+GGoh+s5u9H4Y6i905u9WXvHg200dE99PTtDw0kcfQq3a+0fc9K3R9LWREDJLSGnGFbBYgmOmqskUsfMrFl1Zf5WFj7jMWngRlavcq62bIa+V5Xzpg01DBJ7HPFWW2A6J0nfY4ZJmNM/Pi4K+eVtdvFpWxRmU62tf4L+zWtqb5BfKuJ8Qp5MgObzV0o2BrQ0DAWr07ZaKz0TYKNgazAHBbVctasGd/EVOQRCJukJjklzT6lrLMmhIIRE0JEoKIjCw7x+a6j4MrMHJYd6/NdT8GVfH9QVr/pKqPqx39oX8/rVm7Hcqe26Vp6ioeGNbCCSVV/Vrv7RMen612jWpqRoSB0O8WephkALucxE2dleNx5FcfjJDC6d4HRb520y0+qBH6oj3ScArd189tvFifUxxxTN7cKugq7V6wQAwN9V9fbldV2Tvq3bPqh1U17XdKd0OHVxWjfxUNaMSx7BBA/dbFLIy2JDFJogjf7KJ6bujqXXApYsNY6oxge8rDvduxud2AlVVs858Z0Lc/8A7X1K1E39xJ/CfoWHxKwCSIj3Ct8MReUyYD9S5NtN1pPRzOoY2hu8PZA8VzKW+1MkvSOneTnPNZW2yoMd+GDjySoLR1Msx3WNc4+hddiMfCyo14HUc1534jZPZuv4nEgHku2bP9dGBzaOqeCz9pxUm1XpSh1TTiohk8ot9qFXcVU1LMC7eY4ceK6ds416aeRlPUyktJxxK0Mlh3wu9TU5OW7hsj8nornNnt9ls7PsyobdUGeueWsbxG8Oa31bqC3WinNNboYXkDgQOKk93Db/AGdr6SZuS3OAcqAUekqx9w3JQSM88Lxnxpn8y9wiZvnyXt3hLAYavEZuRK01dX19VM6bpZBk5wHcls7DquaiIgqomysPAl/FTmk0dC2mw9rS4hRbVGkZYCXxRl3HhgLzkUszjSLXNduzIY+5+Q9o0sTVuk9O60pHPgdHDM4YxG3C5ZS7Dq/1/YHxy+pRJxf6F2PQun62GcVEjjGxp4hwwttrvWdJY7c6FsjTLu4yHda9o8I5rLXYAxzeq838UY7GUpTIx3RaZ89i2d6eFHT9C+ZgI3i3jyVatqWq579cXyPkIYMgDPBZe0PWM9yqJHyTFzT1ErmnSVFyrBFCx7i48MBel1KMdFvE87eepXnj7Ut9/EeTB0C3OmZq81jY7eX77nY8k4Kszsb0hf53R11zrKtjccnPJC0ewDZrFuMr6+EEkBwDhyVi5TT2m37rAGMA4BczmM2xocyLX3K6TF4rzyHv39gtbqO7xWW1lok3pGt4Z61zejp63UVzMzg/ccc8DwW4npavUl0yS4QtcQQRwKm1qttJZqVoDGggc14/brSZifzZjqJv+V6fFLFioeBnOQ/4XwobdHZbVljA546yOKjQjfWPqJX1D2Fp4AFTpk0VfTlowQoHfopKGu6ON2BK7qWp4jhYyGKRg3EOWh3WvjpHSSODvrKkGi6qV8xpnOLmtbzJUrWg0jRtipmTnG84cSpAup8PxSR0WCQ8/wDt7KKyDmunJakqheGJ+cJ/4/rVvVyfa3sybrCofISzynZ4rpqUrYpQ5yirLC+PQVFdHf5hp/fX6HbIf8oUXwa47afB7ZR18dRvReT6F37Slq9aLVDSDH5NuOC28lbjmA4Fr04HR74lpNqWkqbUtilp3xNLyCc448lQXabpWq01fJoZYnNa553c9i/SwgEEHkVzTabssteq3CZ1PGJAOZWGhd8g6d0V9qt5o2OqpHss0dVamvkMbI3FjXtJx2K/2zfTFJpuwxUsMTWnAOcY44Wg2Z7MLbpUCRkEfSYwSF0loDW7vZwS9c892h0Vatfyhs9VAduX+Rbj8AV+ddy/xrl+mmtrL6+WSoocj8qzd4qv8/g6tkmLy+Lj6FnxtuOFpDliuQOkcC1YXgfVUVJYXzTODWCbif5lRLwm9pT7vcTa6KbyIXljt0++u4aS2Vzaf03NbqWVjHvfvAj+f2qGXPwe319dLVTSxOfI7JJCujng88yuP7KjopfKDAqk2yknuFdHBEwvc54HeVdnYFoSm0rp0XGtYGyEB4Lh28V8NA7B6Gz3gVVWyKVrQCBjrXZLraOltYooCGNDA0BYMrkDJGWwrNjqbWyAy9FxbaPqiSvr3U0b8Rxu4YKhzapzCHgnguxnZqyWoMspY7JycrNl2bUJg3WxxgryO14du25XTP6r1yt4hxlSJsTOi0ey7VbJ4zQVjgd47oDuK5j4T+zzpY33iihzvuLjujqXYbfs9dQ1rJ4XMbunPBS+7WCG62N1DWNEhLCOPpXbeGn26TAyf2XE+JW0rUnmVj1X5kxSy0dWXMcWvY7HA9hVxfBk2lRV1D621kwD2NDG5PPkse6+DtBPVySxdC1rnE4x6VnaR2IVen7jHVUtRHHuu3jgc12Vq1BPHonmuPgglidtY/hPbSJLRC+32+oLZ2SYIa7BAyqxy7QdSPe53rnVjJz/AHpVqtc7FqvU15mrqmoY/pD7YKPjwcB+3F3KlWxWijDT1VZopnv2FXMa+1J7qVfypR+H2pPdOr+VKsZ+Lg39uLuSPg4D9uLuWx62r2WH086rVctY36ugdDPcal7Hc2mQkFaaippq6rbFGC973YVr2eDg3PF0Xcpjo/YPaLZNHPUU8L3tIOUOSgY35VUU5XH5lheCtpWptFihmqI3MOc8VYDkFh2m3U1tpWwU0YY1o5BZi56eUyvLipaKPgaGqoXhjez/APl+tV50d+foff8ArV6truzEaxPEsHl73FQG0+D22jrmT70Xk+hTVa9FHBwnqo6as90vEF2rZV/lGh+BH0qWrVaXtnrVaoKTh+TZu8FtVBPO3EqTbyGlF9p3+Uqv3vqK/OTXn+a6/wCEX6Yalt3rnapaTh5faq93zwe2190nq96L8o7PJSmNtMhB4lp3IXSa4VUCir62hf0lJUywP7WOwVnDU+oPdit+VKtEfBuH7cXcEj4Nw/bh7lJ/Ea56rS9JKFV/8J9Q+7FZ8qUfhRqH3YrPlSrPfi3HzkXcj8W4+ch7k+I11T0kq4Ps5uGpLxqejpxda1zHSYP5Uqy+3GjmodklDBPK+R7XHLnnJ6lsdm2xKHTtyZVydG4tdvDAXRNp2j26nsMdubugNOeKjrFxj5mkdAtuKu5sZB6lfm5Uf4mT+M/Sv0a2E/5AtX/jD6Vxt/g5NdI52/FxOeSsLoezCxWKlt/D8jHucEyNuOZgDUpwPjcS5b1zQRggELmW2TZvb9WWibcgY2ctw0tbxXTikQCOKio3ujdxNW+9geNFfmjtC0VcdLXOWGaF7Yw7DXHrWNobV9y0zdI6mnnk3QRlu9w5q/O0rZzatVUbg+mj6XBw49q4VU+DbO6VxZPEBnsU/Dkons1Kol9N7XbYus7Gdqlu1PbYoZqiMVDWhu6OZK6yxzXjeachVo0bsSvWnLjHUUlexjWuyQBzVhtOwVNPb4oqqTpJAOJUPabFxbjPJSMJfrT1skYTTWqs6EIQiJJEJ44poi8rDvX5qqfgys3Cwr3+aqn4Mq5n1BWv+kqner3/ANo38/rVn6GjhrtCxxTAFroADwVV9ZPxtJx6frVr7Af+iYD/ALAXX5x58mAhc3imDzJdqtwtFJ4xZKLLujZK3A/mrK1FHBQ6WEcLQG7jTy9CrkH/ANrFQP8Adb9KsHrW7U9s0j0072tAjbz/AIVjzUj5XwN3vkP+yri42Rtldr3KrpZpP7VYR/6v6lbef/Dyfwn6FS6grqil2gQ3WaEspvVG/vnljCtVbtb2C4WsztuEPlNPAH0K3xDG95ic0b0NK7CuYwSAnWyq8beJt3UIGfalaHZgY6m8shkwWueAV9tvFzpqnUIdTyte3dPEfyWs2PPdJqGLHnAurgkLcYB76XMTwB2QLvbazNtdZBZtZy0UXkxhoIUYoruQ5skbyP5re+E3RvdrCaYZHkjiuXaekq56xlHAx0sjzgAKuMuuZXYJemlTIY2KWVxiHPashsu2jS0czKaolG4cDirDWG6UdzpmzQlpyB1BUMMlZbKrdma6KRp4grqey/aZLbaiOGokLmf6io3NYKK43zofqWziMnLQPlSfT/8AStuOS+VQItwl4bgceIWgsOrLZcLc2oFVH7HJ48lBtpm0uittPJDTTsc7iOBXEwYueeXyuFdjPk4YovMDlsdouuKOyUskMD2tfjqwqr7QdZz3Crke6YkEnHFYWu9aVF0qZCZXEnOBlYOk9DX7U1W2Q0swic7g7tC7upXr4qLhH1d1x1mSbIPMkv0j2WkoKS4agrRDAwuDiO1d22Z7L6e1sjuNyiIkbghdC2XbLqHT9vZU1sbDMG4Ie3jyW/r6KernENLGRGOHkry/x54xmrs9LRO3u5cl1nhzANtOEtn5WD2W70RPGAYIgAxgwMBbe/Ustxf6mbnczlYGkbRLRFxlBGe1SeaSGFvSOIGOtc7hY5HUALR0T12uqsPjin//ABxyHRfC026GggDWN4kceCi2qLpNLVvo6c8WnBUipb1TVE/QtkaXZxhRHWNJLRVj62MF2+VgzllstHdY/KDz12WfHRk2fzh8x6bX203cqijrm0dQeB4rH1jIHXGmcOsr56TgludwbWPBa0DC8a1/J3KlZ2FczMZTh+f08Q4d9thSzGMF7Q665qc6a/NkRW0Wq0sc2qJbYr0jG/7WP9guVtf1nfuhfCrqIaaMvlcAAvVTKIYXSO5NGSuDbX9eSsq5aGlkIwebSp7GY6S/LwNULk8kyhDxuXRNQbQrPbSWmXiPeUeO2C0g4E57lXmquNVUvc6WZ7snrK+Ae53Liu7h8LVGN0/mV5/P4quvd8nIKxnjhtXnijxwWrz3zKumX9hRl/Ysv4Zo9lg/EuR7qxY2wWrz/wAyfjgtXnz3Kufl9ieX9hT8M0eyfibI91Yvxv2o/pj3KUaL1hT6hnLIDvDdzyVWrJRzXC4Q0zGHy3YVo9nNihsOno3SMAla07xI48lA5zHUaMWmD5j0XQYDI5C9NuQ/IOqltTUQ08RklIDQodqHaBZ7YSHSjI58lzrbDr6RlQ6ipJC3IxlpXGau51VTIXTTvdntKrifDAmjEk55H2WTL+JjA8xQDmPdWIO2C0A8JvmS8cNp898yrg15dy4r1l/YVPjwxQ7Fc9+JsgfdWNO2G0+e+ZHjitPn/mVciX9hXkuf2FPwxQ7J+Jcj3VjvHFaeub5ltbLtSs9dKGdOqtlzgMkJw1k0JzHI5p9Csk8LUnN03YWSPxPfa7buau5a7nSXGES072uBWVUyNihdIQMNCqxs113WWy4RwzyvfHnjvFWRprhHcdPmoYQd6PJwuKyuHfQlAPNpXb4rMNvxE9HBQ2/7UbXarnJRyyYcznwWB44rP575guMbUSfwwq+H/MlRbLuxdjV8N0ZIWvI5kBcZa8R345nNaeQKsh44bP535kvHFZvPfMq45d2JFzuxZ/wxQ7FYPxNkO4Vj/HFZvPfMgbZLR1TFVuLnJBzk/C9DsVd+Jch3CstFtgtD3gdOVL9P61td1DRHNlxVPBKWnnhbOz3+st9SyWOd+GnkCtaz4UrPb+VyK2K3iq2x483mFdiNzZGhwwQVotW6gprFSPnnO6G+hRnZBqr17t8cL3Zka3J48Vi7dHYsM/vfUuLhx/BeFeXuu1lyHHRNiLssKTbHZ2uLTOeHoS8ctn8+e5VuqZfy7/fXzEhK7weGKOuhXBnxLf31Csodstn8+e5LxyWbz3zKt2XdiXldhT8MUOyfiXId1ZPxyWbz3zIG2Szee+ZVty/sKMv7E/DFDsn4lyHdWT8cdm898wWVatq9rrqxtPFJlzvQqyDfPUV1fYTpl9beIrhNGTEOHEcFpX8Hj6kDpD7Lbx+byNqdsYPVWQoZW1FJHO0cHtyvuV4gjEULY2jAaMBe150dEnS9HbvQ2lgdgTACEYRVTwgJIREFLdH7IXoJFESw39kdy9DHZhCSIgo4oT5IiaEIREigJdaERMrBvp/qmp+DKzVhX7haKr4Mq5n1BUd0KpXrV/8AaZj0/Wra6fP/AENAf9gKoOt3/wBp+PT9at5p4/8AQkH/AI7V02ZfuKFQeNbqSRVvEn9r1S3/AHW/SV2rbPbKm46FcyAF2Y28AM+1XDGu/tiqh/ut+kq2EzqdtijdUhpj6NucjPUseRnMckLx7AK6nCHNkafdVJuNUK2ijszLZVCoa3ow8xnGe5eLfojWVJRBkEzmMaDw3CuwUGrdHyavbb2PhNQ6bcDejbzwuyz0tM2klAp4vYH2g7FdNlZa+mhut8+atix8c2yXdF+fusILjQV4juTy5+OzCluwqaN+oGfCBfHwmXti1SGsa1o3TyGOxYHg/wA2dRx5P6QLoPVmWns+4UHLTEc/Lupj4TT2i/TcPahc12ONZJtCt4dxHSKeeFFUbuopmj9kLnGxadrdoduc84AkWB0oFAb/AErLWhPqnf8A7K0O1DZZR3ayi4W6naypwXPd2qr9+oa+w1z4Z2PaWk8S0hfoNZDDUWeMYDmub1hcq227KYdRW6aqt0BdV44NaMD5lCYrPOhPA87apjIYhsvzNGiqwWnaDdbfSugiqi1pGMLRXvUtbdJzvPdI95xwGVgak05d7ReX2+eAtfvlrRxXadg2xia7yxXO8wyMhwHNIyckcV0VjKxws4x7qGgxRe/hWk2ObKq7VFdFV18J6AniHtx9KtzpnTVr07bYYYoWsdG3HArb2KzUVnomU9NExoaAMhoB4KO6qufQPLQ5eUeLvFMlOHze/QLs8ZiWSERgLb1DvVsnRtIwsinho7dEXvcxh55LgFFNM3UySyEkHdYT8y4/tn2o1VHUvo4JGjgRwOFoeCMd8c3bf9Xc+yyZ+27FgRa6ru9XfmzyPipJ2ucOHknKj16qb05jj0rtz3lyPwdNQ1V6vVQah5cMjmc9ishf4Y22wkMb7Hs9CeI/DD2yPPnHQH/vutnB5Tja0vYNlc+0P0kt3a57skP4qW6/OKAKJ6Ddm9yD/dKlO0R2LeP5rm8TEGYWUBdHeG8lGF8NmZzbD/EVpNoD9270w/1Lb7LDm1O/jK0G0Z2L1TfxKl1v+gxD9v8A7V9Zv+qvH7roOkjm0Re8tyVpNHnNmh95bpdxjv8Aas/YLl7f9d37rS6yqHU9iqpGnGIyqd6urXVN6mleckq3m0E403Vn/aKpfqGX+tJF6R4QADXlefeLWlxYE6UGadsYPNWD2X7ObVW21lTcKZsu+3I5Ku9kl/rKP31cbZYc6cpj/trd8UW5YYQIzra0fDVGKWUmRu9L5eLHSPua3vH2IGzHSPua35vsU1QuD+I2/wC4f5K7n4bU/tj+AoV4sdJe5rfm+xHix0l7mt+b7FNUwq/Ebf8AcP8AJVPhtT+2P4UUtuz/AEzQVDZ6egDJGnIOQthqqT1LZZizgAx30LdhR/XhxYpvg3fQrWTSTTNMhJ/dXugjhicI2gfsqe6wrXVF5mc45Ie4fOtTSkzVDIhzccLxqWb+tp+P6R30r4WWbN1p+Pt16/G8NiGuy8pkh4pTvurFbKNnFtr7ZFV3GnZKHD0KfeK7Snuc3vH2L3siOdMU5/5yU2Xl9/J2jYdp5HPuvSKOMqiBu2A8uygviu0p7nN7x9iPFdpT3Ob3j7FOk8LT+JW/7h/lbfw2p/bH8LlmqtltgFqmdRUTI5A3gchVo1TRG1XeakJHkHHBXcvn5rm95Ut2syAatq/4l1vhe/PK9zZHbH3XL+I8fBG1ro26WjgqXMka5pwcq2Oxes9XafEUp3h0YBVOmzeUOPWrX7B5uj08+Qn2MYP0Le8UadWHfa0vDbCyye2lJr1s2slzr31ctIxz38zwWD4p9P8A7mz5lH9YbXprNfJqBhixH24Widt3nB9lD8y5+KpmDGC0nX7qbktYnzCHNG/fkp74p9P/ALkz5kHZLp/9yZ3hc+dt7nB9lD8yPH5UftQfMr/SZn9R/lUE+I/SP4U/OyXT/VRM+ZeH7I7EQd2jYP5hQQbe5ut0PcF5dt8nwcOh+ZPS5r9R/lPPxH6R/C0u17RNPp5j5qdrGNHUFyUzYOMqZ7R9pdXqhron9HuO7Fzsz5PNdli/PZXAsH5lyWSjgfOTAOS7p4MldI7UdREXZaI+A710bb07GnZif2R9C5n4LNLKdRVE7h5Jj4H+RXRvCDcW6bn/AIR9C5TIOBzLSPsuooRkYhzT91Vypn/Lv99SDZ5S01yvggqgHM4cCVDaqb8u/j1rIs94mtlUKiAje99drM5z4i1p56XIRRNZIHOHJW5oNmukpKWNzqeDJYCfLHYvv4sdIfu8Hxwq5xbWb5HG1gc3AGPZL343L7+034y5E4rJE/1f8rqm38eB/SH8KxPiy0h+7wfHCPFlpHqp4PjhV4G1y+/tN+MjxuX39pvxlT4Tkv7p/lPiGP8A7Q/hWIZsy0lvDFNAf/cFMNN2C3WSlEFBCI2ZzgKsWkNpGo7pdoYImtcC8A+V9ytDpt1S+2xuqhiQgH5lCZaG1XAZNJvf3Uvi5K0xLoo9a+y2nNIc0J+lQKnEEpBCfUiJIwmEIiSAmeSQREyknlGURAQUkIiYQgIREdaMJFPqREuCwb+f6nqvgys5YOoPzNVfBFXN+oKh6KjWuX42pY9P/wDZXD06f+goP/HaqZa9kDdqmScDPb6VZufaFY9PaBgbUyh7vUw4MeCV0WRa6SOING1E1NMc8lcLq6yGk2wVck8rY2CVpyffK6/tG2uWqgsraClkineYm8Wu9Cq1q66VGptY1FdaIZtyZ43fIJ611PZdsVut7niumoTE6kHBzXeSfnK2LEUADXzHoOiwxOk25sY6rT7MKS6XvaRT3QUcoi9U7+9jhjCutcaiGnopXTSBg3DxPvLlz6vRezi3DcY3ea3kx4J+Zco1htcvOp7jJTWN07aR5wxpYTzWs6tLk5A4DhaPdVdZjoRkb24+y514TNfBUarzBK14DSMj+S0OxK7w2/UcLp5GsaZBkkrd692Yarq6GS/SAPjaMload454rlEtPX2yfy4pY3NPWwhSrPLDPJa7euS1RxyASObratLtn0lHrJr7naasTvc32EfH6lwjS9ou9i1nTtqaWaLcecOcFlaE2q3/AE9PGxtWRCOBGDyVg9JX3QmvGRTTw4rwAN97gOPXzCisg2y2q+IcwQQFI0fIFhr3cuYJUy2f6tfDSxRzvLhjHErqNtu1NXRDD28epcVu+lqq2AT0kkb4D7EMOfoXi0agrLdKA5zm47QV4TDl8hhpTHYaS37r1KziK2Rj82q4bXTb/s9sV3uMVdJRwb7Dkkg8VIqClobPRNggYyJjBwAUMtmu4jS/lnkuA4LT33WEtQS2F7iCpm547h8keSCXduy5+Hw5YMpa5uvuphqDUsMDHNjcM9oK5vdbhUXCpIjDn5PUvnSU1wvE4Adugnm7gFsrvctPaMt/T1xY+oLcgseDxUBSwuV8Tzh8oPCpWe1QwEe3uBcszT8YtlDNU18vQgxOGH+8VUjbTdYqrUMphkDmhzhke+pPtT2y1t1llp6Coe2mPsWnK44WXG912I45HveSeDCV7z4cwTMBW8sO2SvNMrk35mcSlugOi774JFUwXicPeBkjGf5K3l+zJanbg3vJ6veVRNh2itQWH+sZWlrXgOHknKsNZNYjhTXAvIxg8FxGe8RV/Xvqy8gff2XUYrEzeQ2aMb17KNaeuXrXfnmdu6OlJ4qWazu9JXWlro5WZI5ArzfdL0V5gNRbujbK4ZBLhzXPbxa7rbHmCfyg3hwBwuIn9XjYHxAcUbvcLsoG1chM2TfC9vsV0rZO4G0ux+2VoNpJ/rul/iX22XX2kpKcUM2WyE5yeAWFtDnZNeKR0bgQT1FZ7FiKTCxtaeY1v+VhhgezLPLhyO10jRn5lhW7Wk0X+ZIfeW8wu7x/+2Z+wXG3f67/ANyo1tFONM1nwRVItSS4usivDr2B8+nKxjOZiKoxrWKSkvs0UgII9C9B8KSABwXEeJIy4tK+lhl/rOL31dDZQc6apfg1ReiqzT1DZQeSs/sf2q2WG0xUdUXiSNmCScBbniSCWxEPLG9LVwMkcEh4zpd8QoSNpWniM9KPjhLxmaeH6UfHC4n0Fn9BXX+sg/UFOMcEBQg7TdO+dHxwhu0zT3nR8cJ6Cx+gp6uD9QU35KO6/OLBOf8Abd9C1jdpWn3OAEo4/wCsLK1HVxXnSklTSHeY+N+CDnqRteWF7XPbpHTRysIYdqjuqJv64qOP6V/0rHsk/wDW1Nx9uEtdRSUd9nZICCZHnl6VpaKsMFVHNn2ByvTWTbiGuy4B9fUnPur67G3A6Vpz/wA5KdhVy2I7W7JT2aG3VheJWDJJOAuoeNTTY/Sj44Xnd2lP57jwldxUsxCFo4lPcI6lAjtU0350fHCfjT0350fHC1fRT/oK2fUxfqUtv35rm95Uf2wTY1hWDPtlZPW22HTlJaJmNc5z3N4brsqoGt7+y96gqK6Ino5DkZXTeHYJYHuc8aUBm5I5mhrTtfBs/lDj1q22wl29pSf4IfUqbwyOfI1rck5VzthtHLBoySR4xvQgjh7y3s/MDAB91pYaEtlJ+y4btgl3db1g/wCcyoHNNx4KXbZ5ca6rR/zmVEbIyOquscEvFjuYU9Xl4KzD9goCWDisv/cr4OkJK8mRw6lbPSWxrR9w09R1c1v3pJGZccj7FsarYbo0wOEduw7BxxH2KBd4oha4t0VOt8OyloOwqc9P6UdP6V0La3s2q9M1jpKaLFPxPktzwXLnyOY4tcCCOoqbr3WTsD2FRU1J0LuFwWwa9zzhoJKkWmtLXe71ccbKObccfZALC2fXCxU96iN9hfLT54hv/wDiuds7odMSWyCotTGNDmAgbwJCjMpl5Kg+Vu/upDH4tlk/M7/hYexvSDdPWqJ724lLcOJHHktN4Rrt3TVQfR9S681rWjDeS434S7t3TFSc+1+pcbUsOmutkf1JXU2IGx1TG3ppVEqpx6ofx619bZTzXCo6GBpc7sC0tZUYqZOPWpfsfrKePU7XVDgG8OZx1r0GWyWRlw6rjY6oc8AraxbP77IwPFHPgjPJevF7fv3Of4oVtbTfdNCghDp4M7jf0rexZXr9pjz8HyrVzBz1wH6FOjC1tfUqg+L2/fudR3J+Ly/fulR3K3vr9pn94g+Van6/6Z8/B8q1Pj9z9Cr8ErfqXJthOzqeiqjV18bgcAgPCsNCxsbGsaMADCjUGq7BC3EdVAB8K1ZVNqu0TyiOOqhLj1CQKBuy2LUnmPCl6kUNZnAwrfYRzXmORskYe3iCMhego9byMI6kkIiMITygoiEYSTCIkeaYCRTREk+CEjzRE0JoRF5KaXWmiIysDUB/qar+CKz8LA1B+ZqvHmiqt6hUPRfnxtmkmZtBl6AEv4gd6kWhNm2rNVGJ9eKptNwx+UJGFp9pzoo9qLnVGAwHJz7669cdtdp03pelttrohLUyQAb8Z4tK6ySSbymNiHMqGaxnGS8qXaf0ho7Z7QeqbnKzp2t5SMB4j31C9d7cd5j7fYWQdjQwBvo6lzOV+t9od19nWNglcMZbwGV23ZtsQt2madly1HPBU48p3ScOfFajmwwHimPE7ssu3yDTBoLm+mtG6t1zV+q7g2pbC528MPOMLv2g9mVl0tQMqa3i9o477c8vfU00rU6ca31Pa3043OGGOWj221dVTac/ornNJcQSOzgtaW9NO8RfSFeyrFG0v6lfOu1/omGUW+aamLORaWDHBQ7W2y3TetKN1baiMvG8BGzH0LmlPbbdUaJuVVVV8Hq4Sncc4+UOanvg16hPTVVDVVokawBrMn3lklqiJhkiJ2FZHOXvDH60VXLaRsjv+nKqR0NFI6nbyccqBWy63Cz1m9FPLG+N3ENcRxX6V60tduuFmmdUQMlG448feVJdQbPW3u81vraWxlszgGNHPipHG2HWInOf/wBK07zmQStj19SlWyrbbNE1lBdujdEBu7z+J+ddrpRYtXUomt9QHTOHsWDCpPqXTF30zUltTBMwA4Di3GVs9H6/vVinYYKyVjWnkCtTI4KllI9PaOfutuplbmOk4onf8K1dXpi8U9V0UULywnnlbqhsdJa6b1XeJXQ4GePHiucaf8IKjZZSyspDJUBmN8nrXK9ou1u53uokbT1EscJPBmeS5LH/APxvWgsGSb6Qugv+PLViARwN073XYtoG1u32imkpLU6F5HJ2ACq56u1ndL9Wu3p5Hb7uDd84WDabXetT1ojhimkLzzAyuzbNtj4oKuGpu5bLvuB3HjkuoyWZx/h+tto0Og0ucp4q1k5tyHZ681Atneyu/aqninkpZPU7iDvAlWn2d7HbFpamjuFY0OkjAJEjMj510jRlmtVqs8QpaeOFo7FrtoF4gbbpaaGdu8RwwVzuT8Qk1TNvWxsBT1DE8U4iA914N9srXGjYyBjPY8GALBvOlqevpTVW9znZ5Y4LStjoTaWyb0Zn3c5zxypds3klNnaJyd3PWuIry/EpvJtAODhsEey6iaL0Mfm1yQQdaPuoJDW3bTtTuStduZ9sVKKC+2y+Q9DV9G15GMhoyt1q71m9SvM7YnPA4ZK49UGb1xe6hY5rQeG6o64+TDSCON/G0/8AT1UlUYzKR8b28Dh7qYX/AEhJG11VbDI7rGDhRKZlYy4wx1gcC04GTlSLT2q6y2uEdwZJKzscsTU9fTV9zpZqdgbk5ICjbzqU0Ylh+V2xtq36fq4n+XL8zdHTl1nRX5kg95bzK0eiz/UkPvLcyPYwZc4AelepY/nWZ+wXnV0/nv8A3K+dbC2opZIXDg4YVWtvezmsbXz3Oigc5pP8sK1MckcnsHh3vLHuNupK+ExVMLZGnmCpqjdfTk42qKt1WWo+Er835g+KV0bxhzSQU46qaL+7lez3jhXN1vsVs15a82+CGke72wHWuaVPgyV75CWXljR2Y+5ddF4hrPb8/IrmpMJO0/LzVf3XSuH/AO5P8cr5uuld++T/AByu+O8GC5n9eM7vuXk+C9cz+vGd33K85yp+pUGJsdlwM3Su/fJ/jlHrrXfvk/xyu9/iu3P3cZ3fcl+K5c/dxnd9yt+N1P1K74VY7Lg0d2rt8f0yf45V4NgGa3ZHQdM4yF7CCXcT7ELjLPBcuYcCb4zu+5WI2XaYk0lo6kskswmdBzeOvgPsUNmcjDZiDYzz2pPGUZIJC549lXXwhdmdaKyS5UFO57A0k45ZKrlViSlqHwSjdew4IX6bXC30lfAYaqFsjDzBXJdoGwyy34Ofb4YKSV3NwHMq2hmzE0MkWS1iw93ExUgjrZojmKZ7D/pdhfT12rv3yf5Qqw9R4Klyc8ll8jA977l8vxUrr7vM7vuUn8ZrH3WkMbKPZV89dq798n+OUxdq798n+OVYI+CjdPd6Pu+5L8VG6+7zO77k+MVu6r8Nm7KvktwqZRiSolePS8lfISknA5lWKb4KN1B436Pu+5TXQng5UtnnEl0nhrWjqIVr83A0cjtBi5Sea4bsb0DctR3aGc07jS5wXD31dOz2eOz6VFMwYLYd0rM07pi0WKnbDb6OOAD9lbSthM9K+EHG8MLnruQdaeCegUvWptgaddVRrbSca7rv+dZUQ0y8i/wqy+vNg1dqHUM9yjujYmy8m45c/QtFavBsuNJco6o3pjg3qx9y6oZqoK4Zxc9LmxirHnl/Dy2rBbOznR1u+CUgPFazTFvdarHS0Dn75hZul3atnlcNIeJ5IXXsGmgLR6r05RX23yU1RGw74xndyVUTbTsqrbFVSVlBA98LnZyeWFdZavUNkpLzQyU9TE14c0gZ6lu0chJUdy6LWt02WG8+q/NZ73xSYOQ4FdP2QbTq3TldHBPMXQOdx33ZwF1PWPg1S3S6PqaC5R00bvaAfctF+KxdWkFt9YCPR9y6STLVJ4+F5UKzHTxP21WR0Lqyh1Jbo56aZr3OGSAudeE+caWqT6PqWNst2R6m0hWh79QmWAADcA+5TPavoWp1hY30EdWIXOaBvH3lzbXQw2Q5h+VTRbJJCWuHNfnzWTf0mTj1rxFVyxO3opHMd2tOFY+fwU7pJM5/r7HxOeX3L5nwULr7vR933LpPjFfX1KI+HS9lX0X66gYFxqgPhSg367e6VX8qVYH8U+6+7zO77kfin3X3eZ3fcrfitbuqihN2VfPX67+6VX8qUev9290qv5UqwJ8E66+7zO77kfinXX3eZ3fcqfFa3dV9BL2Vfvwgu/ulV/KldW8He13rUerYHTV1YabrPSu7VLG+CfdMg+vzO77l3LYnsuj0JbGQzSsqJ2uz0gC1beUiMREZ5rPBReHgu6Lo9qpzS2+CnJLujYBk81lHmkvE0rIWF8jg0AZ4rmOpUz0X0TUXrtbWOlqOhfXU+92byGa1tD/Y1UJ/9ytkeI+buSyxxPl+gbUnSPNR9urLa72M0Z/9y9fhRQH9LH3rWN2AdXLP6Gx+grfBeZpWQsL3nAWk/Cag87H3qIa81Tv05go5fKJx5JWtay0EMReDsrYqYqeeUMI0po/U1nZL0RqgHZxhbOlqIqmMSRO3mnkVxmPRV1qqI3IXEg43sLd7PLtVQXF9tqZXSGMY4qOrZix5rW2I+EO6KSs4av5TnV5OIt6hdSSOF5actB7QvXMrpVzSaEIREk0iUkRNfCthFRSyQnk9pC+3UmERVT26bE6253Ca622Ib+DxVbKi11unr81lzil3Y34PknC/TuaGOUFsjGuB6iFz3aVsuseqbdLGKaGCVzcb7GcVL1Mo6McD+YWlNUDjtvVcy2A680iKWGk4Nnxg72Aup7VaGrv2kporRIxz3gFu670ehVG1/sj1Jo6rfLaXVTomO4PaSMrcbKNtd50o9tnvkRlZvZL5nZIWd9Vsh86A7PZWCQgcEgQy46z2e3ozVRd0TpMnAJ4Lr2mtqVk1rbG266yEzOac54cSFKKG9aM2gWV1O80nTTMxkNBLSuLbSti9ysM77hp6epkAdkBhIGAsnnRWDwzjhd3WExSQ84zsdlNarYzFXRyeoiHQTHfID+1QO56T1Ps7uHquibuwb2TjJ4I2cbXb5o2qbar3ATHvcZJXZIwrB2PVulta27o3yU0j5G4IxnCo+axWPzfM1UEUUw5cnLmenttVLV2Z9HdZHibo3DGMdSiWxW4srdcSvb5TH1LiM9mVu9tOxpsMU16s00mTn8mwYGOagvg6F8Gr207877Jy057crcjkgNeR0PLfULUkhlM7BJz0uj+FRbKGS3UO9G0OfJjgMLiXifuN0szrha4gcdq7T4Wc3R0FqOcZm+tTDwfxFU6MPSMa8bp5j0FYhZMVBpb12rmwF112zyVFJqGuguz7WQemY8sIHauhWHZTd5aGG5V0QEEh4LLt1NDJttqY3xNcz1c7gRwVqtodLTU2hqIQQMj8v2ox2KG8SZWatRe6PkdLo8Bj4rF+NjxsEqK+D5pG326aJ/Qgva7rCkOtKoUt4bjAa1/UvpsY4ztP+r61q9oRMl+EWcb0mF5Rk5pbOJY9527f/hehQVYo8q+No0AFtXavqHULaSlLi7OOS+1p0tX3eQVFaMglbrQmmaOCgjrqghxI5OC3F91RbbRAWwuj3wODVuVsYDE2fIv5Acgo2e6RKYKDOfuVop9IUdFiSc4Y3iRvLDuOqqW20vqO2E4HJR673u7ahqjHTte1meG6ea3mm9HMiY2sukrmHrDlrCR88hZQZwN93LadAyBgdefxO9mrV0dBdtRVIklz0RPHOQpVDZbRY6Xfqsb+OoheL3qy32in9T0LInuAxkBQh8l31BWF4Em488geAWF8lai7hhHmyn3VzY7NscUp8uIeyeqqylrZy2jaT1DAWVpTStbWTxzPZ5AOeKl2kNDR08rKuqJc79lwU/p6WCBgbHG1uOwLdx/hh9iT1NzkT7LTveIGQM9PV5ge6xrTSeoLe2IcNwKB641DcDcPW63PHSOHDK6RI3MTm9oK5JrGlr7VqNlzhpjM1g5Hl1L1HCRRNfwkDkOW15vm5JTHxAnmeelj2/V91sFZEy8yAMmdgYU3ZtBsZaCZHLmFzornrqupY5aM0rIHcXM/56VKItkNPuAG6TD+ZUxdjoANM/J/vrooai+/t3kc2e3F1Uo8YVh/bcl4wbD+25RvxQU3urN3lLxP03urN3lR/Di+5UiHZTsFJDtCsI9u5I7RtPjm9yjZ2O0x/W03eV83bGqY/raf51Thxncq4OyfuApK7aTp4fpHJeMvTv7blF3bFaU/refvK8nYnS+68/eVThxvcq8HI9gpT4zNO+ccg7TdOD9I7vUUOxGl92J+8rydh9Kf1xUd5VOHG9yrg7IdgpYdp+m/OO70vGfpsfpHd6ifiNpPdmo7yvJ2GUh/XM/eVThx3cqodf8AspadqOmvOOS8aOmvOOUS8RdJ7s1HeUjsJpD+uajvKprH9yrt3vspb40tM+ccjxp6Z845RDxD0nu1Ud5R4h6P3aqO8qmsf3Kru79lLztT0z5xyXjU0yP0jlDX7DaBjwx18qA48hkr0dgtGf13Ud5QtodygN37KX+NbTHnHo8a2mPOP71DzsDo8/nuo7yjxB0fu3Ud5Thodyq7ufZS87V9Lj9I7vR42NLeceof4gqP3bqO8peIGj926jvKt1Q+6ru39lMfGzpfzju9eTta0sD/AHr+9Q47AKM/ryo7yvLvB8oz+vKnvKao9yrgbX2UyO1vS3nHd6Xjd0r51/eoZ+L3R+7tT3lH4vNF7u1PeVbql91Xdn7KZeN3SnnHo8b2lPOO71Cz4PFEf17U95S/F2ovd6p7yqap/dV3Y+ymvjf0p5x/el44NKedeoUfB1ovd6p7ykfB0ovd6p7yhFT7qv5/2U0O2PSQPGR6Xjj0l51/eoS7wcaI/r+p7yvP4t9D7v1PeVTVT7q785TjxyaR845B2y6RH6R3eoN+LdRH9f1PeUHwbaH/ALgqe8qmqv3VfzVOPHJpHzru9Lxy6R867vCg/wCLZQ/9wVXeUx4NtD/3BU95VNVe5VfzVN/HNpDzr+8J+ObSPnX96gx8Gyhz/mCp7yl+LXQ/9wVXeU1V7lV/NU4O2jSI/Sv71AdfbY/XZ/rbpsyGR7t3i0kYPDqX2Pg10B/X9T3lTbZ5sis+lJule9tc/GMyNyqh1ePmBsq0tkPLa5/orZTX3jFyv+8ZXneGHHkeKnlNsotkQADZOH+pdOiijiYGxtDWjqC9rQsBtg7eFuQTPg+g6XP6fZ1QRcmv71kDQdEPav71OEFaJxtU8ywLdGWtjlxlQn8BaLsd3qNav0gaCL1RStJIOe1db6l8poYpm7sjGuHYQtexhqssZaG6KzV83aikDi7Y7Lj1PrSpp7e6jLX7zRujyStjs/ttTVXWS5ytIEvHiFPzYLa6TfNJDn+FbCnpoKdobFE1gHYFq18PKJGumk4g3otuxmojE5kEfCXdSvo3g0DsC9BGEALoVzqaEIRF5KfUkUIiEIT6kRAS5oQiLAu9pornAYauESNI5FcO2rbB7deGSVFsgihlxwKsAUEBwwQD76yxzPiO2lWOY1w0V+eN0tus9nF334TUdAx+SWMOMBda2Y7e6etLKC+h8gcN0l5wOPBWT1dpG06jt0tHW07N2Ru6SGDKqttX8Hia1ukqdORSmMHLSSRwClY7cNgcMw0e61XQujO2Lqmp9n2lddUJrLYaUyvaOTwTkhcK1HpfWOzm6OqKGWZ1OH5xGwnAUb0prjWGzO4imlz0bXEnfJP0qxmjdrGmNc2sUF1fEZ5Gbr/IHAlZCJq/0/M1W6ZJ15FQKx7emyWB9tu8czptxwJdkdWFGPB4rG1u0CSobwbJVOcP5lTPafsGorhDJctMh73OyQN7H0KObA9HXjT+sIoqyEtAmPb2qvmw+U4s5E+yp5b+McSlnhjy7lvtHH9P9am/g1P39En+E/QVz3w0SW0FnB8/9anngwOzog/wn6Ctd7t0wFe1n5xKr3aGf231J/8AXuVo9qR3dD0X8f2KsFkcHbb6kf8Ar3Kz+1nhomiH+v7FDeLdegd+ynfCo/1KLfdYOxR2Zm/xfWtPtDnEGomyO5NlytrsR/vm/wAR+lY+ubBWXO/bsLMgyLz18L5cSxsY2drv/MiizMhkOhpeX62mdbGUVEHhwPVxTsWmbpfKgVdbIRHniHjC3WntH26ysFXc8teBxC+eptfw0sRpLWWZAwOCu9M2NgkyD966NWt57pXmLGs69XFbmQ2XTNLxbG+UD2rutQ696ur7pIYKPpN0ngAMrWUFtvGpKvpXhxDjk8Sun6O0JSW9rZ52HpusHiFWOO7kzwRDy4lhmdSxY45j5kqiOmNGVlxkFRWcQTnDgun2TT9HbomtZEAQOYW3ihZEwNY1oA9C9rqsfhq9JvyjZ7rk7+XsXXfMdDshvAYCeUk+pS6i0ALGraGmq2Fs8YeD2rI4pqoJHMKhAI0VpayKgsdBNVQwhm63JA61HNOa7prrUzRNY5vRxl+T6AVlbUTWvtD6ehbvSysIA9K49oayastddPJcYGsjfE5oIzzIK242Newlx5rA4lrgGjkur6c1xDc7bX1bWuAppSw/yJ+xY9w1pIylfPFHIWtGThc303HW2O2XC3ztIfVTF7R75P2qcUltqHaXmJjBc+E4yFe5jGu37K1rnOGl9rRr81Nq9XmKTcLt3ivk3aDJT3KGGeGUtlOQccAFprNZ6qDQAa+PEgmJ5LS3Ceoud1o6WGIZYN0+Sq8LCToKm3ABdAptpFFLc56YtI6IZySvNm2kUdx1ayzxNPlNznPBcsu2lLzT3WV8EZzKd13Er5aZ0zdbLryGpLHY6POSTz4K/wAqEg/sreOTa6/UbQqWO9C3dG7ec/dBWPqrWk9oq2b0cpjfIGDA4cSuWy6f1fNqoXN9O31PFLvA8eSn2taWruWnrZK2IGT1S0u4dWWrGWRtI0r9uIKktPq8Nv1Ja5WOD6iMPBPpx9qwdR6xmtdcGOZIQ52GgDmsC72ypdtGs1U1n5OOlaHY7cNUT1Ndauv1ZHTzxjoqebAwOpUY1pIP2VXEgLpNdraGg0zHdqmNzQ927ungV87Jr+kr7BVXPo3MEJxuk8SuebR6a8anoG2WzxhzI3B4HL/nJaq3WTU1ts8lvrYQzf6hlVbFGW8+qoXO3yXU7bquqrn9NHFKIjx5L3dde01vkLJGOzjtUa0pfvUNE22ysAk3d32K0esrHX11XvRsOM7yoGNLtHoqlx1yUhqdU1vq2O4PEnqdp3sY6lnv2pUTJIQYnYleGjjyUZrLk6psnrQyMdLubnsetaWg0ZVVdMWzscHwjeZjPPqWQNjP1qzbh9K7FSasp6jU1Pao+JljDsg8Or7VKpZo4m70j2tHaSuC7L7bfma9p57pHuhgLQePLIwux6poaiuoHxU+d4twMFaF38objGzpblUCRwDzoLbxzxSxGSKRr244EFc81dryK16jhtJJY6Ruck8Or7VJ9IW6pt1kjp6nPSNBzk56lxba7aXVG0SkqJg8QNjw4tz6Ex58wAyjR10VLrRG4tjOxvqunO1hHTtgL3GTpeWCpGLsw2g1uDjBPzLkFfRNFDSSUe+5sQycrf2O/ur7S+2DO+GO4Y9C2HxgjYWBrj0KzdP69julzkpmPwWSFuCVkV+u2G5G308T3Sxuw4t4rl2zy2Q0eqZpakyCQzuLRxxzW4gbPZda1dwmZ+Rnf5ORlZXMZxclYC7XNdIuWoamjthqXxSnHoWmsOvnXGCqmEEobTnDshbutq23bTxMTASR2ehRDRtrqYbDfmOiAdI47vBY28PCdjmriHcQ0VnybRAyUOMcm4St1BrmlnaC2Nw4Lkt1seohBTGngaYy8bx9GeKkkVkkiLBThxG4N7PbhZXRxaCta5+1JKTX4u1bJT0MEpMDsP3Rlbd2qvUzA2eN4d15XM9msk2lrzdHV0fCpkyzIz2fYpJf3TXab1RAzyXHqCxuY3i1rkrg4637rYXjaIymuMVLHBI4vGeC3No1nBVUFVO6NzDTs3nArk96bUW/UdLI+PLQ3jke8vvO+6epqmKkj/xrd0cFeYmkBWh7gVPNH7SqO/3p9DHE5ga0nePLgvdy11uVT4oIJH7pI8kZXJNNaZ1Rpqc1MkAax2RnjnipBbK2e11HS1TBl53uIyqmKMHbeaqHuI5rqujdVw3yaSlEbmSxDLg7mpJLUQRf3srGe+Vy/ZPSzyaouFze3EU7ctUp1labhXu/omccORwou890QJjbs9lvU2NlcGyO0O6klZUsgpH1AO81ozwXO6jaVCy6zUgppT0YySFMqmnlj00YH/3gjAK4bJZdRHUVZJS07XRObgkjq4rbqhrm7etefbXaauiP2nUTqB9Q2F43TghZdn11HW00tQIZA1gyuUyWKeGzTHddkvyff4qS6UG7Y6qFrTv9Hjl7y2HRRgbCwtc7fNb24bU4KORhNFM5jnBuQDjiVs73tCpKGKJ3ROcZGB2B1ZC5ReZJxSQ0fRDpBIM+T6QsrVtqrWMpnuYd0xA/MqmKPY2nG5dUtuuIJrXUVzoXhkUe/wAetYOlNpFNf3B1PTyNaTjitRpWhp67S9VTThwHQEHChWnoqjT1WKSzsLo9/wBuOPNWtjYeIKpc4aVjYJOkia/GMjK+uFrrDLNLboXzgB5YM4WxWieRWwEHgjKSeFRVTQhCIvJTwl1r0iLyhMpIiAg80BBREIRlCIhfKop4aiMxzRte09RX1KMoi5ltD2SWTUlPJiCGGRw9kG8VVLaPsj1NouvfXWZ1VLEHbx3OAAV+srCutupLlSvpqtm/G8YI9C2oLckX7LE6NrlRXZttsvOm61lJeIpJmDySJXcFaLZxrLR+pWx1UD6OKqODut55UE2veD3bLrHLVWSlihlOTk4VcK2xay2a3UzUbpGCNxOWRk/Qt8iG0Pl5FYhxR9ei7T4bjmupbSWHI9UcO9TnwXeOhv8A2n6Cqp7RtpVbrK322hr3SuqIJAXl4I+lWp8Ft3/Qx/hP0FW2IzFXDCqsO3bXAbB/+cqn/wA9ytFtd4aJov4/sVXdNnf26VP/APIOVo9sIA0XRj/X9ihPFR3Rf+ynfCw/1OL91qticzI5WukcGjf+tS7WOrbRat7oGwzTHvBXDrLeLhRNMdE5wcTwwCVIrBpS63+r6ep4hzsnebhef0MlOawr1mbd3XoWUw9YW3W7b9N7d14ueobxqGqMdKyXdceTSpfozZ5LM9lXXvdnnuvCmmkdFW+0Rte6FvTAcXBS9ga1oa3kFO0cB83m2jxOXMZLxL8vkUhws/ytfabPSUEYbFEwEDmAtmBhIc0LpWMawaaFyT3ueduOymUkIVytQhCERMJFCZRF8ZoIpiDJG12OWV4dQ0rhxhYf5LIQiLAks9tkeHPo4iR1kLJFJTti6IRNDMYxhffqSVdlNLGFDSiHoegZ0f7OOCx47JbI5hKyihDwc5AWy5ITZTSxZLfSPdvOp4ye3C8OtlE6USmmjLx14WYhNlNLH9RU26W9CzB58EOoaUxtjMLC1pyBjkshelTaLGdSU7pWymJpe0YBxxCxJLFa3zGZ1FCXk5JwtkUKuymliQW2iik6SOnja7tAXqW30kpzJAxx9IWVwQE2UWsFktgk6QUcO9nOcLJNvpHcTBGf5LJQmymlrhY7Y2TpBRQ72c5wshlDSsJLYGDPoWUkmymljRUNLHMJmQMa8dYCyUJkKiJcOWFhVlooKuUS1FLFI4DGXBZoTRFgC00Aj6P1LHu9mEqey26B5fFSRMJGCQFsCgKuyqaWtZZLYybpWUcIfnOQOK9T2i3zkGSlicR2hZ5QmymljQ0VNFF0TIWBvYAnHRU0bHsZCxof7IAc1k80sKm1VYht9KWBphZgdWE20FK39AzuWUU1XaLXS2W2yOD3UkRPbhfSO20bG7rYIwB6Fm8EJsppaypsltqJA+Wkie4ciQvbbRbwG4pYhu8uHJbAIKbKppYs1BSzN3XwscOwhY0tjtkpG/RxOx2hbPCCE2VXSxqKipqQYghZGP8ASFkYGUwjrVEXh7GuaWuAIKx20FK1znCFgJ4HgsspYRFr32igcwsNNHunmMJQWaghBDKeNodzwFsUKuyqaC1Umn7W+TfdRwk5zyX3qbTQ1DQJKeNwAwMhZ/Ukmymlg01rpII3MjhY1rhggBfGOxW5km+KWLPvLalJNlV0vLGNY0NYAAOpekIVETCMpJ8ERNCEIi89aeUivLjhFQlesrySvm56+bpFcG7VpdpffeHpRvhYjpcda+TqhZBGSrDIs8vCXSDtWtdVL5PrMK8QEqwzgLb9IO1eTKO1aN9fhfJ1ywFkFVxWM2Whb8ygdqXTDtUakuwHWseS+Nb1/OsraLysbrrApY6VpGHYIPao3qrStnv9M+GqgiG8MZEYysCTULB1jvWO/U8TPbjvWVuNl9gsLsnEOpVfdqvg69HWi4acimnkc/LmnIA+lSjSVyrdmOzl5ucbYakEtDXekeldUk1VTuGHOaR765F4QbvXnTkgpDnygd1q2xSsOAa8cliblK++RXFbNHqSj1xJqx9GwUb5zOX9WD/JWjqa+TXuhre63gSyF2XAdnBV+l1p6q036wtsjmSCPo+k7T2812LYZWetGmaaKd26Q3GD7y1buLfehdFI3l0UjXzDMfM2eNw2FMNFbPoaXdnr2ubKDyIyF0ugp6akiDIo2AAY4NCiMepYCOEje9ZEd/id7cd60a2AbUZwxs0r7niR99/HK/amHSjtTEw7VFG3th5PHevsy6tPtlnNF49lrNusPupOJQvQkHao9HcQetZDK4HrWJ1ZwWVtgFboSBPfC1LKsL6sqMrGYSFlEoK2O8O1eg5YLZl9Gy5WMxlXh6yspr4Nevo12VYRpXAr2hIFMKiuT6khzQhETKSEBERhCaOCIkmUjzQiJpJ5RlESQhCImE0jyQERBR1IwgoiSfUhAREkJkoyiJITwkiIwmAjqSREdaE+aERJCYQiJITKSImEFJMIiCjqQllEQOaZSHNBREJnkknwREk+CRQiJoCEFESTCSERPCMI6kAoiMJJlAREDkhCERJy8OGV7KMKoVCFjvaV8XsKzd1eCxXB2lYW7WA6MlfJ8RWzLB2LwYh2LIJVYY9rUPhcvg+ncVvDCOxeHQDsWQT6WMw7UfkpXHqWPJROI5KSupx2Lwab0LM20QsTqwKiktuc4clhT2hzhyU2NKOxeDRjsWZt5wWF1Jrlz2oskhzgLW1Gn5XZ4LqDqFp6l83W5p9qtlmVe33WrJimO9lyGo05Ue1C1lbpqskYWObkH0LtrrWw+1HcvDrPGfaDuW2zOvC0n4CNyry3Z/u1PTCEb2c8lv6TT9dHGGNGAPQuy+s0Xmx3J+s8Y9oO5ZDn3H2Vg8PMHUrlVPZaxuMrYwWuqaAuii0sHtR3L222MHtR3LXfmHOWyzDtZ0UGgt9SOazoKOoCmDLc39kL6NoGj2q1X5IlbbMeGqMwU8w5rNihlW+bQtHUvbaQA8lrPubW02rpamKKTrWXFG4dS2DaYDqXsQAdS13T7WdsOlhsa5fZjSskQjsXoRgLCZNrKGaXzaCvowFewxet1WF21eAkF6QAnhWK9BKAjCAiIwknlBREIwkjKInhCWUwERJA5ppIiEJhHJESTCCUAIiaSa8oieEckBIoifNCSERMpL0llEQkhPKIkE0cEZREEpJowiIx6Uk+SCiIPJASwnyREZQjgkiJ59CSEIiCnj0pIRE+pJCYwiIKSChEQmUkIiEJ8EiiJ80k8JFEXpCQQiIzxSQeafJESQnn0ICIkhMpIiWAjAXoIRF53QluBe8JIqaXjcCRYOxfRCrtNL59GOxG4OxfRCbKaXy6MdiOjHYvqhNlNL5dGOxHRjsX1QmynCF8ujHYjox2L6oTZVOEL57g7Ewwdi9hHUm1XS8hgT3QvXUkqKuksBGAvSOCIkhCERCEIREYQmEFES5plAQURIIPNATKIkhCERCBzTGEBERhLKZQERJCOtPgiIwjrQUZREFJCf8AJERjgkmEYREBI80+SSImjKEkRHBCE8oiSYSKYREHkkvSRREk0kwiJITKSIjCeEkwiJJpIyiJkICSERMpJoREkZTSREIQmERJCEIiEFCCiJhCaEReetPCXWmiJITCMIiOpJHWmiI5JdaEIiZSQUyURJHJMJYRE8pcyjkhEQUJ5QiICCgoyiJICEwURJP0I4JIiYQUEo6kRJGEcEIiaSeEiiJ5CCjqSREwgpZQiJgpITKIkmEDCaIkcJITHBESwmjKSIhMICaIkUk0kRPKCEkIiYQgFBREHiknhBREkIRhEQE+CMIPBERwSwn6UgiITCMICIkn76EkRMIxxQEZRE0iknlESCeUc0kRGE8ICMIiMJIRlET5oCSeURNeTzXpJERwSQhEQhCERPCMJJhETQhCIkQkEygIiAglBQiJJoS5oiCmjCXWiJpIPNCImEk+pBREihATREk0cAhEQEkIREIQhEQnj0pIREDmnlCSImAgoCCiICEkxyREkYQmiJITKSIgIKE8IiSEIREBMpIwiJoSQiJpJ5SCIhMIKSImUBJGURCZSKZREBBKSERATyjKAiJpFGUc0RHUgJJoiE15608oiCkmeSSImEYQEEoiSaOpJETQUk+pESTCSeURCEZSRE+CRQn1IiOpJCaIjCMIyjKIkmg8kh2oiEJ8EiiL0hCEReTzTCOtCIkhMhLCImg80cUccIiAknxQERJCfFGERI9ieEIREkxyRxSwiJlHUjCMIiSExlBCIknhHFHFERgJck8JYREykvSWERI80BNHFEQUDklgpjKIkhMowiJJ4QjiiJIHNPqRxRE0sI4oGURHBJGE8IiQTKPeQERJHUnhGERJCeEEIiQTwjijiiJJgIwUBEQQkE+KAiJIK9JIiSE+KOKIgJJhGERACMI4oGURIc00EICIhJMBCIkheksIiAEFHFCIjmghCERJCeEYREkJ4RhEQAg80BNESIST4pYKIhPqRhHFESQmE0RCEIRF/9k=";
+document.getElementById("logo-top").src = LOGO_SRC;
+// Shared shapes and small helpers for partes de trabajo.
+const materialVacio = () => ({ cantidad: "", descripcion: "", total: "" });
+const jornadaVacia = (fecha) => ({
+    fecha,
+    amComienzo: "",
+    amTermino: "",
+    pmComienzo: "",
+    pmTermino: "",
+    dieta: false,
+    mediaDieta: false,
+    km: "",
+    totalManual: "",
+});
+/** Today as YYYY-MM-DD in the device's local timezone. */
+function hoyISO() {
+    const ahora = new Date();
+    const mes = String(ahora.getMonth() + 1).padStart(2, "0");
+    const dia = String(ahora.getDate()).padStart(2, "0");
+    return `${ahora.getFullYear()}-${mes}-${dia}`;
+}
+/** YYYY-MM-DD -> DD/MM/YYYY (empty string stays empty). */
+function fechaCorta(iso) {
+    if (!iso)
+        return "";
+    const [ano = "", mes = "", dia = ""] = iso.split("-");
+    if (!ano || !mes || !dia)
+        return iso;
+    return `${dia}/${mes}/${ano}`;
+}
+/** YYYY-MM-DD -> DD/MM for the jornada grid. */
+function diaMes(iso) {
+    const [, mes = "", dia = ""] = iso.split("-");
+    if (!mes || !dia)
+        return "";
+    return `${dia}/${mes}`;
+}
+/** Parse a Spanish-formatted number ("1.234,50", "45 €") or return 0. */
+function numeroDecimal(texto) {
+    const valor = Number(texto.replace(/\./g, "").replace(",", ".").replace(/[^0-9.-]/g, ""));
+    return Number.isFinite(valor) ? valor : 0;
+}
+function minutos(hora) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(hora.trim());
+    if (!match)
+        return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+}
+/** Hours worked in a jornada; the manual total wins when written. */
+function horasJornada(jornada) {
+    if (jornada.totalManual.trim())
+        return numeroDecimal(jornada.totalManual);
+    let total = 0;
+    for (const [comienzo, termino] of [
+        [jornada.amComienzo, jornada.amTermino],
+        [jornada.pmComienzo, jornada.pmTermino],
+    ]) {
+        const desde = minutos(comienzo);
+        const hasta = minutos(termino);
+        if (desde !== null && hasta !== null && hasta > desde)
+            total += hasta - desde;
+    }
+    return total / 60;
+}
+function horasTotales(jornadas) {
+    return jornadas.reduce((sum, jornada) => sum + horasJornada(jornada), 0);
+}
+function kmTotales(jornadas) {
+    return jornadas.reduce((sum, jornada) => sum + numeroDecimal(jornada.km), 0);
+}
+/** 7.5 -> "7,5"; 8 -> "8". */
+function formatoNumero(valor) {
+    const redondeado = Math.round(valor * 100) / 100;
+    return String(redondeado).replace(".", ",");
+}
+function formatoHoras(valor) {
+    return `${formatoNumero(valor)} h`;
+}
+/** Printed Total Jornada cell: manual text as written, else computed. */
+function totalJornadaTexto(jornada) {
+    if (jornada.totalManual.trim())
+        return jornada.totalManual.trim();
+    const horas = horasJornada(jornada);
+    return horas > 0 ? formatoHoras(horas) : "";
+}
+/** Printed Desplazamiento/Km total: manual text wins, else the sum. */
+function desplazamientoTexto(jornadas, manual) {
+    if (manual.trim())
+        return manual.trim();
+    const km = kmTotales(jornadas);
+    return km > 0 ? `${formatoNumero(km)} km` : "";
+}
+function hayFirma(trazos) {
+    return trazos.some((trazo) => trazo.length > 1);
+}
+
+// PDF generation for a parte de trabajo.
+//
+// The A4 page is drawn on a canvas replicating Roger's paper template
+// (logo, header, tables, dotted lines, signature) and wrapped in a
+// minimal valid PDF with the page as a JPEG image. No external library,
+// works offline in the tablet browser, and the file can be shared as an
+// attachment by WhatsApp or email.
+const PAGINA_ANCHO = 595.28;
+const PAGINA_ALTO = 841.89;
+const MARGEN = 42;
+const DERECHA = PAGINA_ANCHO - MARGEN;
+const NAVY = "#173a5a";
+const BORDE = "#33506e";
+const CABECERA_BG = "#e9eff5";
+const TINTA = "#10181f";
+const PUNTEADO = "#9db2c4";
+const GRIS = "#6b7a88";
+const FILAS_MATERIALES = 17;
+let logoCache = null;
+function cargarLogo(src) {
+    if (!logoCache) {
+        logoCache = new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("No se ha podido cargar el logo."));
+            img.src = src;
+        });
+    }
+    return logoCache;
+}
+function fuente(tamano, negrita = false) {
+    return `${negrita ? "bold " : ""}${tamano}px Arial, Helvetica, sans-serif`;
+}
+function rect(ctx, x, y, w, h, relleno) {
+    if (relleno) {
+        ctx.fillStyle = relleno;
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.strokeStyle = BORDE;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x, y, w, h);
+}
+function linea(ctx, x1, y1, x2, y2) {
+    ctx.strokeStyle = BORDE;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+}
+function punteada(ctx, x1, y, x2) {
+    ctx.strokeStyle = PUNTEADO;
+    ctx.lineWidth = 0.6;
+    ctx.setLineDash([1.5, 2.5]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y);
+    ctx.lineTo(x2, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+function texto(ctx, valor, x, y, opciones = {}) {
+    ctx.font = fuente(opciones.tamano ?? 11, opciones.negrita);
+    ctx.fillStyle = opciones.color ?? TINTA;
+    ctx.textAlign = opciones.alineacion ?? "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(valor, x, y);
+}
+/** Draw text shrinking the font (then ellipsizing) until it fits maxAncho. */
+function textoAjustado(ctx, valor, x, y, maxAncho, opciones = {}) {
+    let tamano = opciones.tamano ?? 11;
+    let dibujo = valor;
+    ctx.font = fuente(tamano, opciones.negrita);
+    while (ctx.measureText(dibujo).width > maxAncho && tamano > 5) {
+        tamano -= 0.5;
+        ctx.font = fuente(tamano, opciones.negrita);
+    }
+    while (ctx.measureText(dibujo).width > maxAncho && dibujo.length > 1) {
+        dibujo = `${dibujo.slice(0, -2)}…`;
+    }
+    texto(ctx, dibujo, x, y, { ...opciones, tamano });
+}
+function envolver(ctx, valor, maxAncho, tamano) {
+    ctx.font = fuente(tamano);
+    const lineas = [];
+    for (const parrafo of valor.split("\n")) {
+        const palabras = parrafo.split(/\s+/).filter(Boolean);
+        if (palabras.length === 0) {
+            lineas.push("");
+            continue;
+        }
+        let actual = palabras[0] ?? "";
+        for (const palabra of palabras.slice(1)) {
+            const candidata = `${actual} ${palabra}`;
+            if (ctx.measureText(candidata).width <= maxAncho) {
+                actual = candidata;
+            }
+            else {
+                lineas.push(actual);
+                actual = palabra;
+            }
+        }
+        lineas.push(actual);
+    }
+    return lineas;
+}
+/** Wrapped text block that shrinks until it fits maxLineas. */
+function bloqueTexto(ctx, valor, x, yPrimeraLinea, maxAncho, maxLineas, altoLinea, conPunteadas) {
+    const intentos = [
+        { tamano: 11.5, alto: altoLinea },
+        { tamano: 10.5, alto: altoLinea * 0.85 },
+        { tamano: 9.5, alto: altoLinea * 0.75 },
+        { tamano: 8.5, alto: altoLinea * 0.68 },
+    ];
+    let elegido = intentos[intentos.length - 1] ?? { tamano: 8.5, alto: altoLinea };
+    let lineas = [];
+    for (const intento of intentos) {
+        lineas = envolver(ctx, valor, maxAncho, intento.tamano);
+        elegido = intento;
+        if (lineas.length <= maxLineas)
+            break;
+    }
+    if (lineas.length > maxLineas) {
+        lineas = lineas.slice(0, maxLineas);
+        const ultima = lineas[maxLineas - 1] ?? "";
+        lineas[maxLineas - 1] = `${ultima.replace(/\s+\S*$/, "")}…`;
+    }
+    lineas.forEach((lineaTexto, i) => {
+        const y = yPrimeraLinea + i * elegido.alto;
+        texto(ctx, lineaTexto, x, y, { tamano: elegido.tamano });
+        if (conPunteadas)
+            punteada(ctx, conPunteadas.desdeX, y + 4, conPunteadas.hastaX);
+    });
+    if (conPunteadas) {
+        for (let i = lineas.length; i < maxLineas; i++) {
+            punteada(ctx, conPunteadas.desdeX, yPrimeraLinea + i * elegido.alto + 4, conPunteadas.hastaX);
+        }
+    }
+}
+function etiquetaValor(ctx, etiqueta, valor, x, y, w, h) {
+    rect(ctx, x, y, w, h);
+    texto(ctx, etiqueta, x + 7, y + 13, { tamano: 8.5, negrita: true, color: NAVY });
+    if (valor)
+        textoAjustado(ctx, valor, x + 7, y + h - 6, w - 14, { tamano: 12.5 });
+}
+function dibujarFirma(ctx, trazos, x, y, w, h) {
+    ctx.strokeStyle = "#1a2e6e";
+    ctx.lineWidth = 1.7;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const trazo of trazos) {
+        if (trazo.length < 2)
+            continue;
+        ctx.beginPath();
+        trazo.forEach(([px, py], i) => {
+            const cx = x + px * w;
+            const cy = y + py * h;
+            if (i === 0)
+                ctx.moveTo(cx, cy);
+            else
+                ctx.lineTo(cx, cy);
+        });
+        ctx.stroke();
+    }
+}
+function formatoFirmado(iso) {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime()))
+        return "";
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const hora = String(fecha.getHours()).padStart(2, "0");
+    const minuto = String(fecha.getMinutes()).padStart(2, "0");
+    return `Firmado el ${dia}/${mes}/${fecha.getFullYear()} ${hora}:${minuto}`;
+}
+function dibujarCabecera(ctx, parte, ajustes, logo, totalPaginas, pagina) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, PAGINA_ANCHO, PAGINA_ALTO);
+    ctx.strokeStyle = "#d5dde4";
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(14, 14, PAGINA_ANCHO - 28, PAGINA_ALTO - 28);
+    const logoAncho = 152;
+    const logoAlto = (logoAncho * logo.naturalHeight) / Math.max(1, logo.naturalWidth);
+    ctx.drawImage(logo, MARGEN, 34, logoAncho, logoAlto);
+    texto(ctx, ajustes.empresaNombre, DERECHA, 50, {
+        tamano: 13.5,
+        negrita: true,
+        color: NAVY,
+        alineacion: "right",
+    });
+    let y = 67;
+    for (const lineaCabecera of [
+        ajustes.empresaDireccion1,
+        ajustes.empresaDireccion2,
+        ajustes.empresaEmail ? `E-mail: ${ajustes.empresaEmail}` : "",
+        ajustes.empresaTelefono ? `Tel.: ${ajustes.empresaTelefono}` : "",
+    ]) {
+        if (!lineaCabecera)
+            continue;
+        texto(ctx, lineaCabecera, DERECHA, y, { tamano: 10.5, alineacion: "right" });
+        y += 15;
+    }
+    // PARTE Nº
+    const cajaAncho = 150;
+    rect(ctx, DERECHA - cajaAncho, 122, cajaAncho, 24);
+    texto(ctx, "PARTE Nº", DERECHA - cajaAncho + 8, 138, { tamano: 11, negrita: true, color: NAVY });
+    texto(ctx, String(parte.numero), DERECHA - 8, 139, {
+        tamano: 14,
+        negrita: true,
+        alineacion: "right",
+    });
+    // Pie
+    texto(ctx, `${ajustes.empresaNombre} · Automatización · Electricidad · Redes`, MARGEN, 818, {
+        tamano: 8.5,
+        color: GRIS,
+    });
+    texto(ctx, `Página ${pagina} de ${totalPaginas}`, DERECHA, 818, {
+        tamano: 8.5,
+        color: GRIS,
+        alineacion: "right",
+    });
+}
+function dibujarPaginaPrincipal(ctx, parte, ajustes, logo, totalPaginas) {
+    dibujarCabecera(ctx, parte, ajustes, logo, totalPaginas, 1);
+    // Cliente / fecha / localización
+    etiquetaValor(ctx, "CLIENTE:", parte.cliente, MARGEN, 146, 350, 34);
+    etiquetaValor(ctx, "FECHA:", fechaCorta(parte.fecha), 392, 146, DERECHA - 392, 34);
+    etiquetaValor(ctx, "LOCALIZACIÓN:", parte.localizacion, MARGEN, 180, DERECHA - MARGEN, 34);
+    // Trabajo realizado
+    rect(ctx, MARGEN, 214, DERECHA - MARGEN, 132);
+    texto(ctx, "TRABAJO REALIZADO:", MARGEN + 7, 214 + 15, {
+        tamano: 10,
+        negrita: true,
+        color: NAVY,
+    });
+    bloqueTexto(ctx, parte.trabajoRealizado, MARGEN + 7, 214 + 38, DERECHA - MARGEN - 14, 5, 20, {
+        desdeX: MARGEN + 4,
+        hastaX: DERECHA - 4,
+    });
+    // Bloque central: materiales (izquierda) y jornadas + conforme (derecha)
+    const yCentro = 346;
+    const altoCentro = 368;
+    const xDivision = 300;
+    // Materiales
+    rect(ctx, MARGEN, yCentro, xDivision - MARGEN, altoCentro);
+    rect(ctx, MARGEN, yCentro, xDivision - MARGEN, 24, CABECERA_BG);
+    texto(ctx, "MATERIALES EMPLEADOS", (MARGEN + xDivision) / 2, yCentro + 16, {
+        tamano: 10.5,
+        negrita: true,
+        color: NAVY,
+        alineacion: "center",
+    });
+    const ySub = yCentro + 24;
+    rect(ctx, MARGEN, ySub, xDivision - MARGEN, 22);
+    linea(ctx, 84, ySub, 84, yCentro + altoCentro);
+    linea(ctx, 240, ySub, 240, yCentro + altoCentro);
+    texto(ctx, "CANT.", 63, ySub + 15, { tamano: 9.5, negrita: true, color: NAVY, alineacion: "center" });
+    texto(ctx, "DESCRIPCIÓN", 162, ySub + 15, {
+        tamano: 9.5,
+        negrita: true,
+        color: NAVY,
+        alineacion: "center",
+    });
+    texto(ctx, "TOTAL", 270, ySub + 15, { tamano: 9.5, negrita: true, color: NAVY, alineacion: "center" });
+    const yFilas = ySub + 22;
+    const altoFila = (yCentro + altoCentro - yFilas) / FILAS_MATERIALES;
+    for (let i = 0; i < FILAS_MATERIALES; i++) {
+        const yFila = yFilas + i * altoFila;
+        punteada(ctx, MARGEN + 3, yFila + altoFila - 2, xDivision - 3);
+        const material = parte.materiales[i];
+        if (!material)
+            continue;
+        const yTexto = yFila + altoFila - 5;
+        textoAjustado(ctx, material.cantidad, 63, yTexto, 38, { tamano: 10, alineacion: "center" });
+        textoAjustado(ctx, material.descripcion, 88, yTexto, 148, { tamano: 10 });
+        textoAjustado(ctx, material.total, xDivision - 5, yTexto, 55, {
+            tamano: 10,
+            alineacion: "right",
+        });
+    }
+    // Jornadas
+    const xJornadas = xDivision;
+    const anchoEtiqueta = 74;
+    const xDias = xJornadas + anchoEtiqueta;
+    const anchoDia = (DERECHA - xDias) / 5;
+    const filasJornada = [
+        { etiqueta: "DÍA / MES", alto: 24 },
+        { etiqueta: "TURNO", alto: 20 },
+        { etiqueta: "Hora Comienzo", alto: 30 },
+        { etiqueta: "Hora Término", alto: 30 },
+        { etiqueta: "Total Jornada", alto: 22 },
+        { etiqueta: "Dieta", alto: 22 },
+        { etiqueta: "1/2 Dieta", alto: 22 },
+        { etiqueta: "Desplaz. / Km", alto: 22 },
+    ];
+    const altoJornadas = filasJornada.reduce((sum, fila) => sum + fila.alto, 0);
+    rect(ctx, xJornadas, yCentro, DERECHA - xJornadas, altoJornadas + 24);
+    linea(ctx, xDias, yCentro, xDias, yCentro + altoJornadas);
+    for (let dia = 1; dia < 5; dia++) {
+        linea(ctx, xDias + dia * anchoDia, yCentro, xDias + dia * anchoDia, yCentro + altoJornadas);
+    }
+    let yFila = yCentro;
+    filasJornada.forEach((fila, indiceFila) => {
+        if (indiceFila > 0)
+            linea(ctx, xJornadas, yFila, DERECHA, yFila);
+        if (fila.etiqueta === "Hora Comienzo" || fila.etiqueta === "Hora Término") {
+            const [primera = "", segunda = ""] = fila.etiqueta.split(" ");
+            texto(ctx, primera, xJornadas + 6, yFila + 13, { tamano: 9.5, negrita: true, color: NAVY });
+            texto(ctx, segunda, xJornadas + 6, yFila + 25, { tamano: 9.5, negrita: true, color: NAVY });
+        }
+        else {
+            texto(ctx, fila.etiqueta, xJornadas + 6, yFila + fila.alto - 7, {
+                tamano: 9.5,
+                negrita: true,
+                color: NAVY,
+            });
+        }
+        for (let dia = 0; dia < 5; dia++) {
+            const jornada = parte.jornadas[dia];
+            const xDia = xDias + dia * anchoDia;
+            const centroDia = xDia + anchoDia / 2;
+            const yBase = yFila + fila.alto - 7;
+            if (fila.etiqueta === "TURNO") {
+                linea(ctx, centroDia, yFila, centroDia, yFila + fila.alto + 60);
+                texto(ctx, "AM", xDia + anchoDia / 4, yBase, {
+                    tamano: 8,
+                    negrita: true,
+                    color: NAVY,
+                    alineacion: "center",
+                });
+                texto(ctx, "PM", xDia + (anchoDia * 3) / 4, yBase, {
+                    tamano: 8,
+                    negrita: true,
+                    color: NAVY,
+                    alineacion: "center",
+                });
+                continue;
+            }
+            if (!jornada)
+                continue;
+            if (fila.etiqueta === "DÍA / MES") {
+                texto(ctx, diaMes(jornada.fecha), centroDia, yBase, {
+                    tamano: 10,
+                    negrita: true,
+                    alineacion: "center",
+                });
+            }
+            else if (fila.etiqueta === "Hora Comienzo" || fila.etiqueta === "Hora Término") {
+                const am = fila.etiqueta === "Hora Comienzo" ? jornada.amComienzo : jornada.amTermino;
+                const pm = fila.etiqueta === "Hora Comienzo" ? jornada.pmComienzo : jornada.pmTermino;
+                const yHora = yFila + fila.alto / 2 + 3.5;
+                if (am)
+                    textoAjustado(ctx, am.replace(/^0/, ""), xDia + anchoDia / 4, yHora, anchoDia / 2 - 2, {
+                        tamano: 8.5,
+                        alineacion: "center",
+                    });
+                if (pm)
+                    textoAjustado(ctx, pm.replace(/^0/, ""), xDia + (anchoDia * 3) / 4, yHora, anchoDia / 2 - 2, {
+                        tamano: 8.5,
+                        alineacion: "center",
+                    });
+            }
+            else if (fila.etiqueta === "Total Jornada") {
+                const total = totalJornadaTexto(jornada);
+                if (total)
+                    textoAjustado(ctx, total, centroDia, yBase, anchoDia - 3, {
+                        tamano: 9,
+                        alineacion: "center",
+                    });
+            }
+            else if (fila.etiqueta === "Dieta") {
+                if (jornada.dieta)
+                    texto(ctx, "✕", centroDia, yBase, { tamano: 11, negrita: true, alineacion: "center" });
+            }
+            else if (fila.etiqueta === "1/2 Dieta") {
+                if (jornada.mediaDieta)
+                    texto(ctx, "✕", centroDia, yBase, { tamano: 11, negrita: true, alineacion: "center" });
+            }
+            else if (fila.etiqueta === "Desplaz. / Km") {
+                if (jornada.km.trim())
+                    textoAjustado(ctx, jornada.km.trim(), centroDia, yBase, anchoDia - 3, {
+                        tamano: 9,
+                        alineacion: "center",
+                    });
+            }
+        }
+        yFila += fila.alto;
+    });
+    // Desplazamiento / Km total
+    const yDesplaz = yCentro + altoJornadas;
+    rect(ctx, xJornadas, yDesplaz, DERECHA - xJornadas, 24, CABECERA_BG);
+    texto(ctx, "Desplazamiento / Km", xJornadas + 6, yDesplaz + 16, {
+        tamano: 10,
+        negrita: true,
+        color: NAVY,
+    });
+    linea(ctx, DERECHA - 76, yDesplaz, DERECHA - 76, yDesplaz + 24);
+    const desplaz = desplazamientoTexto(parte.jornadas, parte.desplazamientoManual);
+    if (desplaz)
+        textoAjustado(ctx, desplaz, DERECHA - 6, yDesplaz + 16, 66, {
+            tamano: 11,
+            negrita: true,
+            alineacion: "right",
+        });
+    // Conforme cliente
+    const yConforme = yDesplaz + 24;
+    const altoConforme = yCentro + altoCentro - yConforme;
+    rect(ctx, xJornadas, yConforme, DERECHA - xJornadas, altoConforme);
+    texto(ctx, "CONFORME CLIENTE (Firma y sello):", xJornadas + 7, yConforme + 16, {
+        tamano: 10,
+        negrita: true,
+        color: NAVY,
+    });
+    if (hayFirma(parte.firmaTrazos)) {
+        dibujarFirma(ctx, parte.firmaTrazos, xJornadas + 10, yConforme + 24, DERECHA - xJornadas - 20, altoConforme - 52);
+    }
+    if (parte.firmanteNombre) {
+        textoAjustado(ctx, parte.firmanteNombre, xJornadas + 7, yConforme + altoConforme - 8, 130, {
+            tamano: 9.5,
+        });
+    }
+    if (parte.firmadoAt) {
+        texto(ctx, formatoFirmado(parte.firmadoAt), DERECHA - 7, yConforme + altoConforme - 8, {
+            tamano: 8,
+            color: GRIS,
+            alineacion: "right",
+        });
+    }
+    // Trabajo terminado / fecha continuación
+    const yTerminado = yCentro + altoCentro;
+    rect(ctx, MARGEN, yTerminado, xDivision - MARGEN, 32);
+    texto(ctx, "TRABAJO TERMINADO:", MARGEN + 7, yTerminado + 20, {
+        tamano: 10,
+        negrita: true,
+        color: NAVY,
+    });
+    const casilla = (x, etiqueta, marcada) => {
+        texto(ctx, etiqueta, x, yTerminado + 20, { tamano: 10.5, negrita: true });
+        ctx.strokeStyle = BORDE;
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(x + 24, yTerminado + 9, 12, 12);
+        if (marcada) {
+            texto(ctx, "✕", x + 30, yTerminado + 19.5, {
+                tamano: 11,
+                negrita: true,
+                alineacion: "center",
+            });
+        }
+    };
+    casilla(190, "SÍ", parte.trabajoTerminado === true);
+    casilla(238, "NO", parte.trabajoTerminado === false);
+    rect(ctx, xDivision, yTerminado, DERECHA - xDivision, 32);
+    texto(ctx, "Fecha continuación:", xDivision + 7, yTerminado + 20, {
+        tamano: 10,
+        negrita: true,
+        color: NAVY,
+    });
+    if (parte.trabajoTerminado === false && parte.fechaContinuacion) {
+        texto(ctx, fechaCorta(parte.fechaContinuacion), DERECHA - 8, yTerminado + 20, {
+            tamano: 11.5,
+            alineacion: "right",
+        });
+    }
+    // Motivo / observaciones
+    const yObs = yTerminado + 32;
+    rect(ctx, MARGEN, yObs, DERECHA - MARGEN, 54);
+    texto(ctx, "MOTIVO / OBSERVACIONES:", MARGEN + 7, yObs + 15, {
+        tamano: 10,
+        negrita: true,
+        color: NAVY,
+    });
+    bloqueTexto(ctx, parte.observaciones, MARGEN + 7, yObs + 32, DERECHA - MARGEN - 14, 2, 15, {
+        desdeX: MARGEN + 4,
+        hastaX: DERECHA - 4,
+    });
+}
+function dibujarContinuacion(ctx, parte, ajustes, logo, totalPaginas) {
+    dibujarCabecera(ctx, parte, ajustes, logo, totalPaginas, 2);
+    const y = 160;
+    rect(ctx, MARGEN, y, DERECHA - MARGEN, 26, CABECERA_BG);
+    texto(ctx, "MATERIALES EMPLEADOS (continuación)", PAGINA_ANCHO / 2, y + 17, {
+        tamano: 11,
+        negrita: true,
+        color: NAVY,
+        alineacion: "center",
+    });
+    const restantes = parte.materiales.slice(FILAS_MATERIALES);
+    const altoFila = 20;
+    restantes.forEach((material, i) => {
+        const yFila = y + 26 + i * altoFila;
+        rect(ctx, MARGEN, yFila, DERECHA - MARGEN, altoFila);
+        linea(ctx, MARGEN + 60, yFila, MARGEN + 60, yFila + altoFila);
+        linea(ctx, DERECHA - 90, yFila, DERECHA - 90, yFila + altoFila);
+        textoAjustado(ctx, material.cantidad, MARGEN + 30, yFila + 14, 54, {
+            tamano: 10.5,
+            alineacion: "center",
+        });
+        textoAjustado(ctx, material.descripcion, MARGEN + 68, yFila + 14, DERECHA - MARGEN - 166, {
+            tamano: 10.5,
+        });
+        textoAjustado(ctx, material.total, DERECHA - 8, yFila + 14, 80, {
+            tamano: 10.5,
+            alineacion: "right",
+        });
+    });
+}
+function crearCanvas(anchoPx) {
+    const canvas = document.createElement("canvas");
+    canvas.width = anchoPx;
+    canvas.height = Math.round((anchoPx * PAGINA_ALTO) / PAGINA_ANCHO);
+    const ctx = canvas.getContext("2d");
+    if (!ctx)
+        throw new Error("No se ha podido preparar el PDF.");
+    ctx.scale(anchoPx / PAGINA_ANCHO, anchoPx / PAGINA_ANCHO);
+    return { canvas, ctx };
+}
+function totalPaginas(parte) {
+    return parte.materiales.length > FILAS_MATERIALES ? 2 : 1;
+}
+/** JPEG data URL of page 1 for the on-screen preview. */
+async function vistaPrevia(parte, ajustes, logoSrc) {
+    const logo = await cargarLogo(logoSrc);
+    const { canvas, ctx } = crearCanvas(1100);
+    dibujarPaginaPrincipal(ctx, parte, ajustes, logo, totalPaginas(parte));
+    return canvas.toDataURL("image/jpeg", 0.9);
+}
+function canvasAJpeg(canvas) {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                reject(new Error("No se ha podido generar el PDF."));
+                return;
+            }
+            blob
+                .arrayBuffer()
+                .then((buffer) => resolve(new Uint8Array(buffer)))
+                .catch(reject);
+        }, "image/jpeg", 0.92);
+    });
+}
+/** Assemble a valid PDF with one full-page JPEG per page. */
+function montarPdf(paginas) {
+    const codificador = new TextEncoder();
+    const partes = [];
+    const offsets = [];
+    let longitud = 0;
+    const empujar = (parte) => {
+        partes.push(parte);
+        longitud += typeof parte === "string" ? codificador.encode(parte).length : parte.length;
+    };
+    const objeto = (numero, contenido) => {
+        offsets[numero] = longitud;
+        empujar(`${numero} 0 obj\n`);
+        contenido.forEach(empujar);
+        empujar("\nendobj\n");
+    };
+    empujar("%PDF-1.4\n");
+    empujar(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+    const totalObjetos = 2 + paginas.length * 3;
+    const hijos = paginas.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+    objeto(1, ["<< /Type /Catalog /Pages 2 0 R >>"]);
+    objeto(2, [`<< /Type /Pages /Kids [${hijos}] /Count ${paginas.length} >>`]);
+    paginas.forEach((pagina, i) => {
+        const numPagina = 3 + i * 3;
+        const numContenido = 4 + i * 3;
+        const numImagen = 5 + i * 3;
+        objeto(numPagina, [
+            `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGINA_ANCHO} ${PAGINA_ALTO}] ` +
+                `/Resources << /XObject << /Im${i} ${numImagen} 0 R >> >> /Contents ${numContenido} 0 R >>`,
+        ]);
+        const flujo = `q ${PAGINA_ANCHO} 0 0 ${PAGINA_ALTO} 0 0 cm /Im${i} Do Q`;
+        objeto(numContenido, [`<< /Length ${flujo.length} >>\nstream\n${flujo}\nendstream`]);
+        objeto(numImagen, [
+            `<< /Type /XObject /Subtype /Image /Width ${pagina.ancho} /Height ${pagina.alto} ` +
+                `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pagina.jpeg.length} >>\nstream\n`,
+            pagina.jpeg,
+            "\nendstream",
+        ]);
+    });
+    const inicioXref = longitud;
+    let xref = `xref\n0 ${totalObjetos + 1}\n0000000000 65535 f \n`;
+    for (let numero = 1; numero <= totalObjetos; numero++) {
+        xref += `${String(offsets[numero] ?? 0).padStart(10, "0")} 00000 n \n`;
+    }
+    empujar(xref);
+    empujar(`trailer\n<< /Size ${totalObjetos + 1} /Root 1 0 R >>\nstartxref\n${inicioXref}\n%%EOF\n`);
+    return new Blob(partes.map((parte) => (typeof parte === "string" ? codificador.encode(parte) : parte)), { type: "application/pdf" });
+}
+async function generarPdf(parte, ajustes, logoSrc) {
+    const logo = await cargarLogo(logoSrc);
+    const paginas = totalPaginas(parte);
+    const imagenes = [];
+    const primera = crearCanvas(2480);
+    dibujarPaginaPrincipal(primera.ctx, parte, ajustes, logo, paginas);
+    imagenes.push({
+        jpeg: await canvasAJpeg(primera.canvas),
+        ancho: primera.canvas.width,
+        alto: primera.canvas.height,
+    });
+    if (paginas > 1) {
+        const segunda = crearCanvas(2480);
+        dibujarContinuacion(segunda.ctx, parte, ajustes, logo, paginas);
+        imagenes.push({
+            jpeg: await canvasAJpeg(segunda.canvas),
+            ancho: segunda.canvas.width,
+            alto: segunda.canvas.height,
+        });
+    }
+    return montarPdf(imagenes);
+}
+function nombreArchivoPdf(parte) {
+    const cliente = parte.cliente
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[^a-zA-Z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40);
+    return cliente
+        ? `Parte-${parte.numero}-MasterCore-${cliente}.pdf`
+        : `Parte-${parte.numero}-MasterCore.pdf`;
+}
+
+
+// ---------------------------------------------------------------- datos
+const CLAVE = "mastercore.albaranes.v1";
+const AJUSTES_DEFECTO = {
+  empresaNombre: "MASTER CORE",
+  empresaDireccion1: "",
+  empresaDireccion2: "Barcelona",
+  empresaEmail: "",
+  empresaTelefono: "",
+  siguienteNumero: 1,
+};
+let datos = cargarDatos();
+let editandoId = null;      // id del parte abierto en el formulario, o null si es nuevo
+let firmaTrazos = [];
+let firmaModificada = false;
+let firmadoAtActual = null;
+
+function cargarDatos() {
+  try {
+    const crudo = localStorage.getItem(CLAVE);
+    if (!crudo) return { ajustes: { ...AJUSTES_DEFECTO }, partes: [] };
+    const parsed = JSON.parse(crudo);
+    if (!parsed || !Array.isArray(parsed.partes)) throw new Error("formato");
+    return {
+      ajustes: { ...AJUSTES_DEFECTO, ...(parsed.ajustes || {}) },
+      partes: parsed.partes,
+    };
+  } catch (e) {
+    // No borrar nada: si no se puede leer, avisar y empezar vacío en memoria.
+    setTimeout(() => aviso("error", "No he podido leer los partes guardados en esta tablet. No he borrado nada; si tenías una copia JSON, impórtala desde Ajustes."), 0);
+    return { ajustes: { ...AJUSTES_DEFECTO }, partes: [] };
+  }
+}
+
+function guardarDatos() {
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(datos));
+  } catch (e) {
+    throw new Error("No se ha podido guardar en la tablet (¿memoria del navegador llena o navegación privada?). Exporta una copia JSON desde Ajustes.");
+  }
+}
+
+// ---------------------------------------------------------------- utilidades
+const $ = (id) => document.getElementById(id);
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+let avisoTimer = null;
+function aviso(tipo, texto) {
+  const el = $("aviso");
+  el.className = tipo;
+  el.textContent = texto;
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  clearTimeout(avisoTimer);
+  if (tipo === "ok") avisoTimer = setTimeout(() => { el.className = ""; el.textContent = ""; }, 6000);
+}
+function mostrar(vista) {
+  for (const v of ["lista", "form", "ajustes"]) $("vista-" + v).classList.toggle("oculto", v !== vista);
+  window.scrollTo(0, 0);
+}
+function nuevoId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function telefonoWa(tel) {
+  let d = String(tel || "").replace(/[^0-9]/g, "");
+  if (/^[679]\d{8}$/.test(d)) d = "34" + d;
+  return d;
+}
+
+// ---------------------------------------------------------------- lista
+function renderLista() {
+  const q = $("buscador").value.trim().toLowerCase();
+  const filtro = $("filtro-estado").value;
+  const partes = [...datos.partes].sort((a, b) => b.numero - a.numero);
+  const visibles = partes.filter((p) => {
+    if (filtro === "pendiente" && p.facturado) return false;
+    if (filtro === "facturado" && !p.facturado) return false;
+    if (!q) return true;
+    return `${p.numero} ${p.cliente} ${p.localizacion}`.toLowerCase().includes(q);
+  });
+  const pendientes = partes.filter((p) => !p.facturado).length;
+  $("resumen-lista").textContent = partes.length
+    ? `${partes.length} parte(s) guardados en esta tablet · ${pendientes} pendiente(s) de facturar · siguiente número: ${datos.ajustes.siguienteNumero}`
+    : "";
+  const cont = $("lista-partes");
+  if (!visibles.length) {
+    cont.innerHTML = `<div class="tarjeta vacio">${partes.length ? "Ningún parte coincide con la búsqueda." : "Todavía no hay partes. Pulsa «Nuevo parte» para crear el primero."}</div>`;
+    return;
+  }
+  cont.innerHTML = visibles.map((p) => `
+    <div class="tarjeta parte">
+      <div class="info">
+        <div class="num">Parte nº ${p.numero} · ${esc(p.cliente)}</div>
+        <div>${esc(fechaCorta(p.fecha))}${p.localizacion ? " · " + esc(p.localizacion) : ""}${hayFirma(p.firmaTrazos || []) ? " · ✍ firmado" : " · sin firmar"}</div>
+      </div>
+      <span class="estado ${p.facturado ? "facturado" : "pendiente"}">${p.facturado ? "Facturado" : "Pendiente de facturar"}</span>
+      <button class="pequeno primario" data-accion="abrir" data-id="${p.id}">Abrir</button>
+      <button class="pequeno" data-accion="compartir" data-id="${p.id}">📤 PDF</button>
+      <button class="pequeno" data-accion="estado" data-id="${p.id}">${p.facturado ? "Marcar pendiente" : "Marcar facturado"}</button>
+      <button class="pequeno peligro" data-accion="borrar" data-id="${p.id}">Borrar</button>
+    </div>`).join("");
+}
+
+$("lista-partes").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-accion]");
+  if (!btn) return;
+  const parte = datos.partes.find((p) => p.id === btn.dataset.id);
+  if (!parte) { aviso("error", "Ese parte ya no existe."); renderLista(); return; }
+  try {
+    if (btn.dataset.accion === "abrir") abrirFormulario(parte);
+    else if (btn.dataset.accion === "compartir") await compartirPdf(parte);
+    else if (btn.dataset.accion === "estado") {
+      parte.facturado = !parte.facturado;
+      guardarDatos(); renderLista();
+      aviso("ok", `Parte nº ${parte.numero} marcado como ${parte.facturado ? "facturado" : "pendiente de facturar"}.`);
+    } else if (btn.dataset.accion === "borrar") {
+      if (!confirm(`¿Borrar el parte nº ${parte.numero} de ${parte.cliente}? No se puede deshacer.`)) return;
+      datos.partes = datos.partes.filter((p) => p.id !== parte.id);
+      guardarDatos(); renderLista();
+      aviso("info", `Parte nº ${parte.numero} borrado. El siguiente número sigue siendo ${datos.ajustes.siguienteNumero}; si quieres reutilizar el ${parte.numero}, cámbialo en Ajustes.`);
+    }
+  } catch (e) { aviso("error", e.message || String(e)); }
+});
+$("buscador").addEventListener("input", renderLista);
+$("filtro-estado").addEventListener("change", renderLista);
+$("btn-nuevo").addEventListener("click", () => abrirFormulario(null));
+$("btn-inicio").addEventListener("click", () => { renderLista(); mostrar("lista"); });
+$("btn-ajustes").addEventListener("click", abrirAjustes);
+$("btn-volver").addEventListener("click", () => { renderLista(); mostrar("lista"); });
+$("btn-volver-ajustes").addEventListener("click", () => { renderLista(); mostrar("lista"); });
+
+// ---------------------------------------------------------------- formulario
+function filaMaterial(m) {
+  return `<tr>
+    <td><input class="m-cantidad" type="text" inputmode="decimal" value="${esc(m.cantidad)}" aria-label="Cantidad"></td>
+    <td><input class="m-descripcion" type="text" value="${esc(m.descripcion)}" aria-label="Descripción"></td>
+    <td><input class="m-total" type="text" inputmode="decimal" value="${esc(m.total)}" aria-label="Total"></td>
+    <td><button type="button" class="pequeno peligro" data-quitar-material aria-label="Quitar material">✕</button></td>
+  </tr>`;
+}
+function bloqueJornada(j) {
+  const hora = (clase, valor, etiqueta) => `<div><label>${etiqueta}</label><input class="${clase}" type="time" value="${esc(valor)}"></div>`;
+  return `<div class="jornada">
+    <div class="fila c3">
+      <div><label>Fecha</label><input class="j-fecha" type="date" value="${esc(j.fecha)}"></div>
+      <div><label>Km</label><input class="j-km" type="text" inputmode="decimal" value="${esc(j.km)}" placeholder="0"></div>
+      <div><label>Total jornada (manual)</label><input class="j-total" type="text" value="${esc(j.totalManual)}" placeholder="Automático">
+        <p class="ayuda j-calculado"></p></div>
+    </div>
+    <div class="fila c2">
+      <div><strong>Turno AM</strong><div class="fila c2" style="margin-top:8px">${hora("j-am-ini", j.amComienzo, "Comienzo")}${hora("j-am-fin", j.amTermino, "Término")}</div></div>
+      <div><strong>Turno PM</strong><div class="fila c2" style="margin-top:8px">${hora("j-pm-ini", j.pmComienzo, "Comienzo")}${hora("j-pm-fin", j.pmTermino, "Término")}</div></div>
+    </div>
+    <div class="barra" style="margin:0">
+      <label class="check"><input class="j-dieta" type="checkbox" ${j.dieta ? "checked" : ""}> Dieta</label>
+      <label class="check"><input class="j-media" type="checkbox" ${j.mediaDieta ? "checked" : ""}> 1/2 dieta</label>
+      <button type="button" class="pequeno peligro" data-quitar-jornada>Quitar jornada</button>
+    </div>
+  </div>`;
+}
+function leerMateriales() {
+  return [...$("filas-materiales").querySelectorAll("tr")].map((tr) => ({
+    cantidad: tr.querySelector(".m-cantidad").value.trim(),
+    descripcion: tr.querySelector(".m-descripcion").value.trim(),
+    total: tr.querySelector(".m-total").value.trim(),
+  }));
+}
+function leerJornadas() {
+  return [...$("filas-jornadas").querySelectorAll(".jornada")].map((d) => ({
+    fecha: d.querySelector(".j-fecha").value,
+    amComienzo: d.querySelector(".j-am-ini").value,
+    amTermino: d.querySelector(".j-am-fin").value,
+    pmComienzo: d.querySelector(".j-pm-ini").value,
+    pmTermino: d.querySelector(".j-pm-fin").value,
+    dieta: d.querySelector(".j-dieta").checked,
+    mediaDieta: d.querySelector(".j-media").checked,
+    km: d.querySelector(".j-km").value.trim(),
+    totalManual: d.querySelector(".j-total").value.trim(),
+  }));
+}
+function refrescarTotales() {
+  const materiales = leerMateriales();
+  const suma = materiales.reduce((s, m) => s + numeroDecimal(m.total), 0);
+  $("suma-materiales").textContent = suma ? `Suma materiales: ${formatoNumero(suma)} €` : "";
+  const jornadas = leerJornadas();
+  document.querySelectorAll("#filas-jornadas .jornada").forEach((d, i) => {
+    const h = horasJornada(jornadas[i]);
+    d.querySelector(".j-calculado").textContent = jornadas[i].totalManual.trim()
+      ? "Se imprimirá el total manual."
+      : h ? `Calculado: ${formatoHoras(h)}` : "Rellena las horas y se calcula solo.";
+  });
+  const km = kmTotales(jornadas);
+  $("totales-jornadas").textContent =
+    `Total: ${formatoHoras(horasTotales(jornadas))}${km ? ` · ${formatoNumero(km)} km` : ""}`;
+  $("f-desplazamiento").placeholder = km ? `Automático: ${formatoNumero(km)} km` : "Automático (suma de km)";
+}
+$("form-parte").addEventListener("input", refrescarTotales);
+$("filas-materiales").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-quitar-material]");
+  if (!btn) return;
+  btn.closest("tr").remove(); refrescarTotales();
+});
+$("filas-jornadas").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-quitar-jornada]");
+  if (!btn) return;
+  btn.closest(".jornada").remove(); refrescarTotales();
+});
+$("btn-mas-material").addEventListener("click", () => {
+  if ($("filas-materiales").querySelectorAll("tr").length >= 40) { aviso("error", "Máximo 40 materiales por parte (no caben más en el PDF)."); return; }
+  $("filas-materiales").insertAdjacentHTML("beforeend", filaMaterial(materialVacio()));
+});
+$("btn-mas-jornada").addEventListener("click", () => {
+  if ($("filas-jornadas").querySelectorAll(".jornada").length >= 5) { aviso("error", "Máximo 5 jornadas por parte (es lo que cabe en la plantilla)."); return; }
+  $("filas-jornadas").insertAdjacentHTML("beforeend", bloqueJornada(jornadaVacia($("f-fecha").value || hoyISO())));
+  refrescarTotales();
+});
+
+function abrirFormulario(parte) {
+  editandoId = parte ? parte.id : null;
+  const hoy = hoyISO();
+  $("titulo-form").textContent = parte ? `Parte nº ${parte.numero}` : "Nuevo parte";
+  $("f-numero").value = parte ? parte.numero : datos.ajustes.siguienteNumero;
+  $("f-cliente").value = parte?.cliente || "";
+  $("f-fecha").value = parte?.fecha || hoy;
+  $("f-localizacion").value = parte?.localizacion || "";
+  $("f-telefono").value = parte?.clienteTelefono || "";
+  $("f-email").value = parte?.clienteEmail || "";
+  $("f-trabajo").value = parte?.trabajoRealizado || "";
+  const materiales = parte?.materiales?.length ? parte.materiales : [materialVacio(), materialVacio(), materialVacio()];
+  $("filas-materiales").innerHTML = materiales.map(filaMaterial).join("");
+  const jornadas = parte?.jornadas?.length ? parte.jornadas : [jornadaVacia(hoy)];
+  $("filas-jornadas").innerHTML = jornadas.map(bloqueJornada).join("");
+  $("f-desplazamiento").value = parte?.desplazamientoManual || "";
+  const term = parte?.trabajoTerminado;
+  document.querySelectorAll('input[name="terminado"]').forEach((r) => {
+    r.checked = r.value === (term === true ? "si" : term === false ? "no" : "");
+  });
+  $("f-continuacion").value = parte?.fechaContinuacion || "";
+  $("f-observaciones").value = parte?.observaciones || "";
+  $("f-facturado").checked = !!parte?.facturado;
+  $("f-firmante").value = parte?.firmanteNombre || "";
+  firmaTrazos = JSON.parse(JSON.stringify(parte?.firmaTrazos || []));
+  firmaModificada = false;
+  firmadoAtActual = parte?.firmadoAt || null;
+  $("enlaces-envio").innerHTML = "";
+  $("vista-previa").style.display = "none";
+  mostrar("form");
+  dibujarFirmaEnLienzo();
+  refrescarTotales();
+  actualizarEstadoFirma();
+}
+
+function recogerFormulario() {
+  const numero = Number($("f-numero").value);
+  if (!Number.isInteger(numero) || numero <= 0) throw new Error("Escribe un número de parte válido (entero mayor que 0).");
+  const cliente = $("f-cliente").value.trim();
+  if (!cliente) throw new Error("Falta el cliente. Escríbelo antes de guardar.");
+  if (!$("f-fecha").value) throw new Error("Falta la fecha del parte.");
+  const duplicado = datos.partes.find((p) => p.numero === numero && p.id !== editandoId);
+  if (duplicado) throw new Error(`Ya existe un parte nº ${numero} (${duplicado.cliente}). Cambia el número o borra el otro primero.`);
+  const term = document.querySelector('input[name="terminado"]:checked')?.value;
+  const ahora = new Date().toISOString();
+  const anterior = editandoId ? datos.partes.find((p) => p.id === editandoId) : null;
+  return {
+    id: editandoId || nuevoId(),
+    numero,
+    cliente,
+    fecha: $("f-fecha").value,
+    localizacion: $("f-localizacion").value.trim(),
+    clienteTelefono: $("f-telefono").value.trim(),
+    clienteEmail: $("f-email").value.trim(),
+    trabajoRealizado: $("f-trabajo").value.trim(),
+    materiales: leerMateriales().filter((m) => m.cantidad || m.descripcion || m.total),
+    jornadas: leerJornadas(),
+    desplazamientoManual: $("f-desplazamiento").value.trim(),
+    trabajoTerminado: term === "si" ? true : term === "no" ? false : null,
+    fechaContinuacion: $("f-continuacion").value || null,
+    observaciones: $("f-observaciones").value.trim(),
+    firmanteNombre: $("f-firmante").value.trim(),
+    firmaTrazos,
+    firmadoAt: hayFirma(firmaTrazos) ? (firmaModificada || !firmadoAtActual ? ahora : firmadoAtActual) : null,
+    facturado: $("f-facturado").checked,
+    creadoAt: anterior?.creadoAt || ahora,
+    actualizadoAt: ahora,
+  };
+}
+
+function guardarDesdeFormulario() {
+  const parte = recogerFormulario();
+  const indice = datos.partes.findIndex((p) => p.id === parte.id);
+  if (indice >= 0) datos.partes[indice] = parte; else datos.partes.push(parte);
+  if (parte.numero >= datos.ajustes.siguienteNumero) datos.ajustes.siguienteNumero = parte.numero + 1;
+  guardarDatos();
+  editandoId = parte.id;
+  firmadoAtActual = parte.firmadoAt;
+  firmaModificada = false;
+  $("titulo-form").textContent = `Parte nº ${parte.numero}`;
+  return parte;
+}
+
+$("form-parte").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  try {
+    const parte = guardarDesdeFormulario();
+    aviso("ok", `Parte nº ${parte.numero} guardado en esta tablet. Siguiente número: ${datos.ajustes.siguienteNumero}.`);
+  } catch (e) { aviso("error", e.message || String(e)); }
+});
+
+// ---------------------------------------------------------------- firma
+const lienzo = $("lienzo-firma");
+let trazoActual = null;
+function puntoEnLienzo(ev) {
+  const r = lienzo.getBoundingClientRect();
+  return [
+    Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)),
+    Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)),
+  ];
+}
+function dibujarFirmaEnLienzo() {
+  const ctx = lienzo.getContext("2d");
+  ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+  ctx.strokeStyle = "#1a2e6e"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const trazo of firmaTrazos) {
+    if (trazo.length < 2) continue;
+    ctx.beginPath();
+    trazo.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x * lienzo.width, y * lienzo.height) : ctx.lineTo(x * lienzo.width, y * lienzo.height));
+    ctx.stroke();
+  }
+}
+function actualizarEstadoFirma() {
+  $("estado-firma").textContent = hayFirma(firmaTrazos)
+    ? "✍ Firmado" + (firmadoAtActual ? ` el ${new Date(firmadoAtActual).toLocaleString("es-ES")}` : "")
+    : "Sin firmar todavía.";
+}
+lienzo.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  try { lienzo.setPointerCapture(ev.pointerId); } catch (e) {}
+  trazoActual = [puntoEnLienzo(ev)];
+  firmaTrazos.push(trazoActual);
+});
+lienzo.addEventListener("pointermove", (ev) => {
+  if (!trazoActual) return;
+  ev.preventDefault();
+  trazoActual.push(puntoEnLienzo(ev));
+  dibujarFirmaEnLienzo();
+});
+for (const tipo of ["pointerup", "pointercancel"]) {
+  lienzo.addEventListener(tipo, () => {
+    if (!trazoActual) return;
+    trazoActual = null;
+    firmaModificada = true;
+    actualizarEstadoFirma();
+  });
+}
+$("btn-borrar-firma").addEventListener("click", () => {
+  firmaTrazos = []; firmaModificada = true; firmadoAtActual = null;
+  dibujarFirmaEnLienzo(); actualizarEstadoFirma();
+});
+
+// ---------------------------------------------------------------- PDF y envío
+function textoEnvio(parte) {
+  return `Hola, te envío el parte de trabajo nº ${parte.numero} de Master Core (${fechaCorta(parte.fecha)}). Gracias.`;
+}
+function descargarBlob(blob, nombre) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function compartirPdf(parte) {
+  const blob = await generarPdf(parte, datos.ajustes, LOGO_SRC);
+  const nombre = nombreArchivoPdf(parte);
+  const archivo = new File([blob], nombre, { type: "application/pdf" });
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try {
+      await navigator.share({ files: [archivo], title: `Parte nº ${parte.numero} · Master Core`, text: textoEnvio(parte) });
+      aviso("ok", `PDF del parte nº ${parte.numero} compartido.`);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") { aviso("info", "Compartir cancelado. El parte sigue guardado."); return; }
+      // Si compartir falla por otra causa, caer a descarga + enlaces.
+    }
+  }
+  descargarBlob(blob, nombre);
+  mostrarEnlacesEnvio(parte);
+  aviso("info", `Este navegador no deja compartir el PDF adjunto directamente: he descargado ${nombre}. Ábrelo en WhatsApp o el correo con los enlaces de abajo y adjúntalo.`);
+}
+function mostrarEnlacesEnvio(parte) {
+  const wa = telefonoWa(parte.clienteTelefono);
+  const enlaces = [];
+  if (wa) enlaces.push(`<a class="boton verde" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(textoEnvio(parte))}">Abrir WhatsApp de ${esc(parte.clienteTelefono)} (adjunta el PDF descargado)</a>`);
+  if (parte.clienteEmail) enlaces.push(`<a class="boton" href="mailto:${esc(parte.clienteEmail)}?subject=${encodeURIComponent(`Parte de trabajo nº ${parte.numero} · Master Core`)}&body=${encodeURIComponent(textoEnvio(parte) + "\n\n(Adjunta el PDF del parte.)")}">Abrir correo a ${esc(parte.clienteEmail)} (adjunta el PDF descargado)</a>`);
+  $("enlaces-envio").innerHTML = enlaces.length
+    ? `<div class="barra" style="margin-top:6px">${enlaces.join("")}</div>`
+    : `<p class="ayuda">Sin WhatsApp ni correo del cliente en el parte: el PDF descargado lo puedes adjuntar donde quieras.</p>`;
+}
+async function accionConParteGuardado(fn) {
+  try {
+    const parte = guardarDesdeFormulario();
+    await fn(parte);
+  } catch (e) { aviso("error", e.message || String(e)); }
+}
+$("btn-compartir").addEventListener("click", () => accionConParteGuardado(compartirPdf));
+$("btn-descargar").addEventListener("click", () => accionConParteGuardado(async (parte) => {
+  const blob = await generarPdf(parte, datos.ajustes, LOGO_SRC);
+  descargarBlob(blob, nombreArchivoPdf(parte));
+  aviso("ok", `PDF del parte nº ${parte.numero} descargado.`);
+}));
+$("btn-previa").addEventListener("click", () => accionConParteGuardado(async (parte) => {
+  const img = $("vista-previa");
+  img.src = await vistaPrevia(parte, datos.ajustes, LOGO_SRC);
+  img.style.display = "block";
+  img.scrollIntoView({ behavior: "smooth" });
+}));
+$("btn-whatsapp").addEventListener("click", () => accionConParteGuardado(async (parte) => {
+  if (!telefonoWa(parte.clienteTelefono)) throw new Error("Escribe primero el WhatsApp del cliente (arriba, en datos del cliente).");
+  await compartirPdf(parte);
+}));
+$("btn-correo").addEventListener("click", () => accionConParteGuardado(async (parte) => {
+  if (!parte.clienteEmail) throw new Error("Escribe primero el correo del cliente (arriba, en datos del cliente).");
+  await compartirPdf(parte);
+}));
+
+// ---------------------------------------------------------------- ajustes y copia
+function abrirAjustes() {
+  const a = datos.ajustes;
+  $("a-nombre").value = a.empresaNombre;
+  $("a-dir1").value = a.empresaDireccion1;
+  $("a-dir2").value = a.empresaDireccion2;
+  $("a-email").value = a.empresaEmail;
+  $("a-telefono").value = a.empresaTelefono;
+  $("a-siguiente").value = a.siguienteNumero;
+  mostrar("ajustes");
+}
+$("form-ajustes").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  try {
+    const siguiente = Number($("a-siguiente").value);
+    if (!Number.isInteger(siguiente) || siguiente <= 0) throw new Error("El siguiente número tiene que ser un entero mayor que 0.");
+    if (!$("a-nombre").value.trim()) throw new Error("Escribe el nombre de la empresa.");
+    datos.ajustes = {
+      empresaNombre: $("a-nombre").value.trim(),
+      empresaDireccion1: $("a-dir1").value.trim(),
+      empresaDireccion2: $("a-dir2").value.trim(),
+      empresaEmail: $("a-email").value.trim(),
+      empresaTelefono: $("a-telefono").value.trim(),
+      siguienteNumero: siguiente,
+    };
+    guardarDatos();
+    aviso("ok", `Ajustes guardados. Siguiente número de parte: ${siguiente}.`);
+  } catch (e) { aviso("error", e.message || String(e)); }
+});
+$("btn-exportar").addEventListener("click", () => {
+  try {
+    const copia = { aplicacion: "albaranes-master-core", version: 1, exportadoAt: new Date().toISOString(), ...datos };
+    descargarBlob(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }),
+      `copia-albaranes-master-core-${hoyISO()}.json`);
+    aviso("ok", `Copia exportada con ${datos.partes.length} parte(s). Guárdala fuera de la tablet.`);
+  } catch (e) { aviso("error", e.message || String(e)); }
+});
+$("input-importar").addEventListener("change", async (ev) => {
+  const archivo = ev.target.files[0];
+  ev.target.value = "";
+  if (!archivo) return;
+  try {
+    const parsed = JSON.parse(await archivo.text());
+    if (!parsed || !Array.isArray(parsed.partes) || !parsed.ajustes) throw new Error("Ese archivo no parece una copia de albaranes Master Core.");
+    for (const p of parsed.partes) {
+      if (!p || !Number.isInteger(p.numero) || typeof p.cliente !== "string") throw new Error("La copia contiene un parte con datos incompletos; no he importado nada.");
+      p.id = p.id || nuevoId();
+      p.materiales = Array.isArray(p.materiales) ? p.materiales : [];
+      p.jornadas = Array.isArray(p.jornadas) ? p.jornadas : [];
+      p.firmaTrazos = Array.isArray(p.firmaTrazos) ? p.firmaTrazos : [];
+      p.facturado = !!p.facturado;
+    }
+    if (!confirm(`Importar ${parsed.partes.length} parte(s) sustituyendo los ${datos.partes.length} actuales y los ajustes?`)) return;
+    datos = { ajustes: { ...AJUSTES_DEFECTO, ...parsed.ajustes }, partes: parsed.partes };
+    guardarDatos();
+    abrirAjustes();
+    aviso("ok", `Copia importada: ${datos.partes.length} parte(s). Siguiente número: ${datos.ajustes.siguienteNumero}.`);
+  } catch (e) { aviso("error", e.message || String(e)); }
+});
+
+// ---------------------------------------------------------------- arranque
+renderLista();
+mostrar("lista");
+</script>
+</body>
+</html>
