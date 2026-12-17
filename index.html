@@ -94,8 +94,8 @@ td input{padding:11px 9px}
     <form id="form-parte" novalidate>
       <div class="tarjeta">
         <div class="fila c-num">
-          <div><label for="f-numero">Parte nº</label><input id="f-numero" type="number" inputmode="numeric" min="1" step="1">
-            <p class="ayuda">Sale solo, pero puedes cambiarlo.</p></div>
+          <div><label for="f-numero">Parte nº</label><input id="f-numero" type="text" placeholder="2027-T-001" autocomplete="off">
+            <p class="ayuda">Año-serie-número. Sale solo, pero puedes cambiarlo.</p></div>
           <div><label for="f-cliente">Cliente *</label><input id="f-cliente" type="text" placeholder="Nombre o empresa" autocomplete="off"></div>
           <div><label for="f-fecha">Fecha</label><input id="f-fecha" type="date"></div>
         </div>
@@ -199,9 +199,14 @@ td input{padding:11px 9px}
       </div>
       <div class="tarjeta">
         <h2>Numeración</h2>
-        <div class="fila c2"><div><label for="a-siguiente">Siguiente número de parte</label>
+        <div class="fila c2">
+          <div><label for="a-serie">Letra de serie de este dispositivo</label>
+          <input id="a-serie" type="text" maxlength="2" placeholder="T" autocomplete="off" style="text-transform:uppercase">
+          <p class="ayuda">Una letra por dispositivo: T tablet, M móvil, P portátil. Así no se pisan los números entre aparatos.</p></div>
+          <div><label for="a-siguiente">Siguiente número de parte</label>
           <input id="a-siguiente" type="number" inputmode="numeric" min="1" step="1">
-          <p class="ayuda">El próximo parte nuevo llevará este número. Si borras un parte mal hecho, corrige aquí el número para reutilizarlo.</p></div></div>
+          <p class="ayuda">El próximo parte nuevo llevará año, serie y este número (ej. 2027-T-001). Al cambiar de año vuelve solo a 001. Si borras un parte mal hecho, corrige aquí el número para reutilizarlo.</p></div>
+        </div>
       </div>
       <div class="barra"><button class="primario" type="submit">💾 Guardar ajustes</button></div>
     </form>
@@ -518,10 +523,10 @@ function dibujarCabecera(ctx, parte, ajustes, logo, totalPaginas, pagina) {
         y += 15;
     }
     // PARTE Nº
-    const cajaAncho = 150;
+    const cajaAncho = 185;
     rect(ctx, DERECHA - cajaAncho, 122, cajaAncho, 24);
     texto(ctx, "PARTE Nº", DERECHA - cajaAncho + 8, 138, { tamano: 11, negrita: true, color: NAVY });
-    texto(ctx, String(parte.numero), DERECHA - 8, 139, {
+    texto(ctx, numeroCompleto(parte), DERECHA - 8, 139, {
         tamano: 14,
         negrita: true,
         alineacion: "right",
@@ -933,8 +938,8 @@ function nombreArchivoPdf(parte) {
         .replace(/^-+|-+$/g, "")
         .slice(0, 40);
     return cliente
-        ? `Parte-${parte.numero}-MasterCore-${cliente}.pdf`
-        : `Parte-${parte.numero}-MasterCore.pdf`;
+        ? `Parte-${numeroCompleto(parte)}-MasterCore-${cliente}.pdf`
+        : `Parte-${numeroCompleto(parte)}-MasterCore.pdf`;
 }
 
 
@@ -947,6 +952,8 @@ const AJUSTES_DEFECTO = {
   empresaEmail: "",
   empresaTelefono: "",
   siguienteNumero: 1,
+  siguienteAnio: null,
+  serieLetra: "T",
 };
 let datos = cargarDatos();
 let editandoId = null;      // id del parte abierto en el formulario, o null si es nuevo
@@ -1006,20 +1013,58 @@ function telefonoWa(tel) {
   return d;
 }
 
+// Numeración año-serie-número (ej. 2027-T-001). Los partes antiguos solo
+// tienen numero numérico, sin anio ni serie: se muestran tal cual.
+function numeroCompleto(parte) {
+  if (!parte) return "";
+  if (parte.anio && parte.serie) return `${parte.anio}-${parte.serie}-${String(parte.numero).padStart(3, "0")}`;
+  return String(parte.numero);
+}
+function serieActual() {
+  return String(datos.ajustes.serieLetra || "T").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) || "T";
+}
+function anioDeFecha(fecha) {
+  const m = /^(\d{4})-/.exec(String(fecha || ""));
+  return m ? Number(m[1]) : new Date().getFullYear();
+}
+// Siguiente parte sugerido para una fecha: si el año de la fecha es posterior
+// al año del contador guardado, el contador reinicia a 001.
+function siguienteSugerido(fecha) {
+  const anio = anioDeFecha(fecha);
+  const a = datos.ajustes;
+  const numero = (a.siguienteAnio && anio > a.siguienteAnio) ? 1 : (a.siguienteNumero || 1);
+  return { anio, serie: serieActual(), numero };
+}
+function siguienteCompleto(fecha) {
+  return numeroCompleto(siguienteSugerido(fecha || hoyISO()));
+}
+// Acepta "2027-T-001", "T-001", "2027-001" o solo "1"; lo que falte sale de
+// la fecha del parte y de la serie de Ajustes.
+function parseNumeroParte(texto, fecha) {
+  const t = String(texto || "").trim().toUpperCase();
+  let m = /^(\d{4})-([A-Z]{1,2})-(\d+)$/.exec(t) || /^(\d{4})-(\d+)$/.exec(t);
+  if (m && m.length === 4) return { anio: Number(m[1]), serie: m[2], numero: Number(m[3]) };
+  if (m) return { anio: Number(m[1]), serie: serieActual(), numero: Number(m[2]) };
+  m = /^([A-Z]{1,2})-(\d+)$/.exec(t);
+  if (m) return { anio: anioDeFecha(fecha), serie: m[1], numero: Number(m[2]) };
+  if (/^\d+$/.test(t)) return { anio: anioDeFecha(fecha), serie: serieActual(), numero: Number(t) };
+  return null;
+}
+
 // ---------------------------------------------------------------- lista
 function renderLista() {
   const q = $("buscador").value.trim().toLowerCase();
   const filtro = $("filtro-estado").value;
-  const partes = [...datos.partes].sort((a, b) => b.numero - a.numero);
+  const partes = [...datos.partes].sort((a, b) => (b.anio || 0) - (a.anio || 0) || b.numero - a.numero || String(b.creadoAt || "").localeCompare(String(a.creadoAt || "")));
   const visibles = partes.filter((p) => {
     if (filtro === "pendiente" && p.facturado) return false;
     if (filtro === "facturado" && !p.facturado) return false;
     if (!q) return true;
-    return `${p.numero} ${p.cliente} ${p.localizacion}`.toLowerCase().includes(q);
+    return `${numeroCompleto(p)} ${p.numero} ${p.cliente} ${p.localizacion}`.toLowerCase().includes(q);
   });
   const pendientes = partes.filter((p) => !p.facturado).length;
   $("resumen-lista").textContent = partes.length
-    ? `${partes.length} parte(s) guardados en esta tablet · ${pendientes} pendiente(s) de facturar · siguiente número: ${datos.ajustes.siguienteNumero}`
+    ? `${partes.length} parte(s) guardados en esta tablet · ${pendientes} pendiente(s) de facturar · siguiente número: ${siguienteCompleto()}`
     : "";
   const cont = $("lista-partes");
   if (!visibles.length) {
@@ -1029,7 +1074,7 @@ function renderLista() {
   cont.innerHTML = visibles.map((p) => `
     <div class="tarjeta parte">
       <div class="info">
-        <div class="num">Parte nº ${p.numero} · ${esc(p.cliente)}</div>
+        <div class="num">Parte nº ${numeroCompleto(p)} · ${esc(p.cliente)}</div>
         <div>${esc(fechaCorta(p.fecha))}${p.localizacion ? " · " + esc(p.localizacion) : ""}${hayFirma(p.firmaTrazos || []) ? " · ✍ firmado" : " · sin firmar"}</div>
       </div>
       <span class="estado ${p.facturado ? "facturado" : "pendiente"}">${p.facturado ? "Facturado" : "Pendiente de facturar"}</span>
@@ -1051,18 +1096,21 @@ $("lista-partes").addEventListener("click", async (ev) => {
     else if (btn.dataset.accion === "estado") {
       parte.facturado = !parte.facturado;
       guardarDatos(); renderLista();
-      aviso("ok", `Parte nº ${parte.numero} marcado como ${parte.facturado ? "facturado" : "pendiente de facturar"}.`);
+      aviso("ok", `Parte nº ${numeroCompleto(parte)} marcado como ${parte.facturado ? "facturado" : "pendiente de facturar"}.`);
     } else if (btn.dataset.accion === "borrar") {
-      if (!confirm(`¿Borrar el parte nº ${parte.numero} de ${parte.cliente}? No se puede deshacer.`)) return;
+      if (!confirm(`¿Borrar el parte nº ${numeroCompleto(parte)} de ${parte.cliente}? No se puede deshacer.`)) return;
       datos.partes = datos.partes.filter((p) => p.id !== parte.id);
       guardarDatos(); renderLista();
-      aviso("info", `Parte nº ${parte.numero} borrado. El siguiente número sigue siendo ${datos.ajustes.siguienteNumero}; si quieres reutilizar el ${parte.numero}, cámbialo en Ajustes.`);
+      aviso("info", `Parte nº ${numeroCompleto(parte)} borrado. El siguiente número sigue siendo ${siguienteCompleto()}; si quieres reutilizar el ${numeroCompleto(parte)}, corrige el siguiente número en Ajustes.`);
     }
   } catch (e) { aviso("error", e.message || String(e)); }
 });
 $("buscador").addEventListener("input", renderLista);
 $("filtro-estado").addEventListener("change", renderLista);
 $("btn-nuevo").addEventListener("click", () => abrirFormulario(null));
+$("f-fecha").addEventListener("change", () => {
+  if (!editandoId) $("f-numero").value = siguienteCompleto($("f-fecha").value || hoyISO());
+});
 $("btn-inicio").addEventListener("click", () => { renderLista(); mostrar("lista"); });
 $("btn-ajustes").addEventListener("click", abrirAjustes);
 $("btn-volver").addEventListener("click", () => { renderLista(); mostrar("lista"); });
@@ -1157,8 +1205,8 @@ $("btn-mas-jornada").addEventListener("click", () => {
 function abrirFormulario(parte) {
   editandoId = parte ? parte.id : null;
   const hoy = hoyISO();
-  $("titulo-form").textContent = parte ? `Parte nº ${parte.numero}` : "Nuevo parte";
-  $("f-numero").value = parte ? parte.numero : datos.ajustes.siguienteNumero;
+  $("titulo-form").textContent = parte ? `Parte nº ${numeroCompleto(parte)}` : "Nuevo parte";
+  $("f-numero").value = parte ? numeroCompleto(parte) : siguienteCompleto(parte?.fecha || hoy);
   $("f-cliente").value = parte?.cliente || "";
   $("f-fecha").value = parte?.fecha || hoy;
   $("f-localizacion").value = parte?.localizacion || "";
@@ -1190,19 +1238,23 @@ function abrirFormulario(parte) {
 }
 
 function recogerFormulario() {
-  const numero = Number($("f-numero").value);
-  if (!Number.isInteger(numero) || numero <= 0) throw new Error("Escribe un número de parte válido (entero mayor que 0).");
+  const fechaParte = $("f-fecha").value;
+  const num = parseNumeroParte($("f-numero").value, fechaParte);
+  if (!num || !Number.isInteger(num.numero) || num.numero <= 0) throw new Error("Escribe un número de parte válido, por ejemplo 2027-T-001.");
+  const { numero, anio, serie } = num;
   const cliente = $("f-cliente").value.trim();
   if (!cliente) throw new Error("Falta el cliente. Escríbelo antes de guardar.");
   if (!$("f-fecha").value) throw new Error("Falta la fecha del parte.");
-  const duplicado = datos.partes.find((p) => p.numero === numero && p.id !== editandoId);
-  if (duplicado) throw new Error(`Ya existe un parte nº ${numero} (${duplicado.cliente}). Cambia el número o borra el otro primero.`);
+  const duplicado = datos.partes.find((p) => p.numero === numero && (p.anio || null) === anio && (p.serie || null) === serie && p.id !== editandoId);
+  if (duplicado) throw new Error(`Ya existe un parte nº ${numeroCompleto(num)} (${duplicado.cliente}). Cambia el número o borra el otro primero.`);
   const term = document.querySelector('input[name="terminado"]:checked')?.value;
   const ahora = new Date().toISOString();
   const anterior = editandoId ? datos.partes.find((p) => p.id === editandoId) : null;
   return {
     id: editandoId || nuevoId(),
     numero,
+    anio,
+    serie,
     cliente,
     fecha: $("f-fecha").value,
     localizacion: $("f-localizacion").value.trim(),
@@ -1228,12 +1280,16 @@ function guardarDesdeFormulario() {
   const parte = recogerFormulario();
   const indice = datos.partes.findIndex((p) => p.id === parte.id);
   if (indice >= 0) datos.partes[indice] = parte; else datos.partes.push(parte);
-  if (parte.numero >= datos.ajustes.siguienteNumero) datos.ajustes.siguienteNumero = parte.numero + 1;
+  if (parte.serie === serieActual() && (!datos.ajustes.siguienteAnio || parte.anio > datos.ajustes.siguienteAnio ||
+      (parte.anio === datos.ajustes.siguienteAnio && parte.numero >= datos.ajustes.siguienteNumero))) {
+    datos.ajustes.siguienteAnio = parte.anio;
+    datos.ajustes.siguienteNumero = parte.numero + 1;
+  }
   guardarDatos();
   editandoId = parte.id;
   firmadoAtActual = parte.firmadoAt;
   firmaModificada = false;
-  $("titulo-form").textContent = `Parte nº ${parte.numero}`;
+  $("titulo-form").textContent = `Parte nº ${numeroCompleto(parte)}`;
   return parte;
 }
 
@@ -1241,7 +1297,7 @@ $("form-parte").addEventListener("submit", (ev) => {
   ev.preventDefault();
   try {
     const parte = guardarDesdeFormulario();
-    aviso("ok", `Parte nº ${parte.numero} guardado en esta tablet. Siguiente número: ${datos.ajustes.siguienteNumero}.`);
+    aviso("ok", `Parte nº ${numeroCompleto(parte)} guardado en esta tablet. Siguiente número: ${siguienteCompleto(parte.fecha)}.`);
   } catch (e) { aviso("error", e.message || String(e)); }
 });
 
@@ -1298,7 +1354,7 @@ $("btn-borrar-firma").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- PDF y envío
 function textoEnvio(parte) {
-  return `Hola, te envío el parte de trabajo nº ${parte.numero} de Master Core (${fechaCorta(parte.fecha)}). Gracias.`;
+  return `Hola, te envío el parte de trabajo nº ${numeroCompleto(parte)} de Master Core (${fechaCorta(parte.fecha)}). Gracias.`;
 }
 function descargarBlob(blob, nombre) {
   const url = URL.createObjectURL(blob);
@@ -1313,8 +1369,8 @@ async function compartirPdf(parte) {
   const archivo = new File([blob], nombre, { type: "application/pdf" });
   if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
     try {
-      await navigator.share({ files: [archivo], title: `Parte nº ${parte.numero} · Master Core`, text: textoEnvio(parte) });
-      aviso("ok", `PDF del parte nº ${parte.numero} compartido.`);
+      await navigator.share({ files: [archivo], title: `Parte nº ${numeroCompleto(parte)} · Master Core`, text: textoEnvio(parte) });
+      aviso("ok", `PDF del parte nº ${numeroCompleto(parte)} compartido.`);
       return;
     } catch (e) {
       if (e && e.name === "AbortError") { aviso("info", "Compartir cancelado. El parte sigue guardado."); return; }
@@ -1329,7 +1385,7 @@ function mostrarEnlacesEnvio(parte) {
   const wa = telefonoWa(parte.clienteTelefono);
   const enlaces = [];
   if (wa) enlaces.push(`<a class="boton verde" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(textoEnvio(parte))}">Abrir WhatsApp de ${esc(parte.clienteTelefono)} (adjunta el PDF descargado)</a>`);
-  if (parte.clienteEmail) enlaces.push(`<a class="boton" href="mailto:${esc(parte.clienteEmail)}?subject=${encodeURIComponent(`Parte de trabajo nº ${parte.numero} · Master Core`)}&body=${encodeURIComponent(textoEnvio(parte) + "\n\n(Adjunta el PDF del parte.)")}">Abrir correo a ${esc(parte.clienteEmail)} (adjunta el PDF descargado)</a>`);
+  if (parte.clienteEmail) enlaces.push(`<a class="boton" href="mailto:${esc(parte.clienteEmail)}?subject=${encodeURIComponent(`Parte de trabajo nº ${numeroCompleto(parte)} · Master Core`)}&body=${encodeURIComponent(textoEnvio(parte) + "\n\n(Adjunta el PDF del parte.)")}">Abrir correo a ${esc(parte.clienteEmail)} (adjunta el PDF descargado)</a>`);
   $("enlaces-envio").innerHTML = enlaces.length
     ? `<div class="barra" style="margin-top:6px">${enlaces.join("")}</div>`
     : `<p class="ayuda">Sin WhatsApp ni correo del cliente en el parte: el PDF descargado lo puedes adjuntar donde quieras.</p>`;
@@ -1344,7 +1400,7 @@ $("btn-compartir").addEventListener("click", () => accionConParteGuardado(compar
 $("btn-descargar").addEventListener("click", () => accionConParteGuardado(async (parte) => {
   const blob = await generarPdf(parte, datos.ajustes, LOGO_SRC);
   descargarBlob(blob, nombreArchivoPdf(parte));
-  aviso("ok", `PDF del parte nº ${parte.numero} descargado.`);
+  aviso("ok", `PDF del parte nº ${numeroCompleto(parte)} descargado.`);
 }));
 $("btn-previa").addEventListener("click", () => accionConParteGuardado(async (parte) => {
   const img = $("vista-previa");
@@ -1369,6 +1425,7 @@ function abrirAjustes() {
   $("a-dir2").value = a.empresaDireccion2;
   $("a-email").value = a.empresaEmail;
   $("a-telefono").value = a.empresaTelefono;
+  $("a-serie").value = a.serieLetra || "T";
   $("a-siguiente").value = a.siguienteNumero;
   mostrar("ajustes");
 }
@@ -1377,6 +1434,8 @@ $("form-ajustes").addEventListener("submit", (ev) => {
   try {
     const siguiente = Number($("a-siguiente").value);
     if (!Number.isInteger(siguiente) || siguiente <= 0) throw new Error("El siguiente número tiene que ser un entero mayor que 0.");
+    const serie = $("a-serie").value.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
+    if (!serie) throw new Error("Escribe la letra de serie de este dispositivo (T tablet, M móvil, P portátil).");
     if (!$("a-nombre").value.trim()) throw new Error("Escribe el nombre de la empresa.");
     datos.ajustes = {
       empresaNombre: $("a-nombre").value.trim(),
@@ -1385,9 +1444,11 @@ $("form-ajustes").addEventListener("submit", (ev) => {
       empresaEmail: $("a-email").value.trim(),
       empresaTelefono: $("a-telefono").value.trim(),
       siguienteNumero: siguiente,
+      siguienteAnio: new Date().getFullYear(),
+      serieLetra: serie,
     };
     guardarDatos();
-    aviso("ok", `Ajustes guardados. Siguiente número de parte: ${siguiente}.`);
+    aviso("ok", `Ajustes guardados. Siguiente número de parte: ${siguienteCompleto()}.`);
   } catch (e) { aviso("error", e.message || String(e)); }
 });
 $("btn-exportar").addEventListener("click", () => {
@@ -1417,7 +1478,7 @@ $("input-importar").addEventListener("change", async (ev) => {
     datos = { ajustes: { ...AJUSTES_DEFECTO, ...parsed.ajustes }, partes: parsed.partes };
     guardarDatos();
     abrirAjustes();
-    aviso("ok", `Copia importada: ${datos.partes.length} parte(s). Siguiente número: ${datos.ajustes.siguienteNumero}.`);
+    aviso("ok", `Copia importada: ${datos.partes.length} parte(s). Siguiente número: ${siguienteCompleto()}.`);
   } catch (e) { aviso("error", e.message || String(e)); }
 });
 
