@@ -59,6 +59,9 @@ td input{padding:11px 9px}
 #aviso.error{display:block;background:#fbe3e1;color:var(--mal)}
 #aviso.info{display:block;background:var(--aviso);color:#6b4e00}
 .caja-aviso{background:var(--aviso);border:1px solid #e3c96a;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.caja-aviso.rojo{background:#fde8e8;border:2px solid #c0392b;color:#7b1410;font-weight:bold}
+.caja-aviso.rojo button{margin-left:12px;background:#c0392b;color:#fff;border-color:#c0392b}
+#estado-copia.rojo{color:#c0392b;font-weight:bold}
 .totales{font-size:20px;font-weight:bold;color:var(--navy)}
 #vista-previa{max-width:100%;border:1px solid var(--borde);border-radius:10px;display:none;margin-top:14px}
 .vacio{text-align:center;color:var(--gris);padding:40px 10px;font-size:20px}
@@ -88,7 +91,7 @@ td input{padding:11px 9px}
       </select>
     </div>
     <p class="ayuda" id="resumen-lista"></p>
-    <div id="aviso-copia" class="caja-aviso oculto"></div>
+    <div id="aviso-copia" class="caja-aviso rojo oculto"><span id="aviso-copia-texto"></span><button id="btn-exportar-ahora" type="button">📤 Exportar copia ahora</button></div>
     <div id="lista-partes"></div>
   </section>
 
@@ -1522,7 +1525,7 @@ function planFusion(actuales, importados) {
   }
   return { nuevos, identicos, conflictos };
 }
-const DIAS_AVISO_COPIA = 7;
+const DIAS_AVISO_COPIA = 10;
 function diasDesde(iso) {
   const t = Date.parse(iso || "");
   return Number.isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : null;
@@ -1536,15 +1539,15 @@ function textoEstadoCopia() {
 }
 function actualizarAvisoCopia() {
   const texto = textoEstadoCopia();
+  const dias = diasDesde(datos.ajustes.ultimaExportacionAt);
+  const toca = datos.partes.length > 0 && (dias === null || dias >= DIAS_AVISO_COPIA);
   const enLista = $("aviso-copia");
   if (enLista) {
-    const dias = diasDesde(datos.ajustes.ultimaExportacionAt);
-    const toca = datos.partes.length > 0 && (dias === null || dias >= DIAS_AVISO_COPIA);
-    enLista.textContent = toca ? texto + " Ve a Ajustes → Copia de seguridad." : "";
+    $("aviso-copia-texto").textContent = toca ? texto : "";
     enLista.classList.toggle("oculto", !toca);
   }
   const enAjustes = $("estado-copia");
-  if (enAjustes) enAjustes.textContent = texto;
+  if (enAjustes) { enAjustes.textContent = texto; enAjustes.classList.toggle("rojo", toca); }
 }
 function archivoCopia(anio) {
   const partes = anio ? datos.partes.filter((p) => (p.anio || anioDeFecha(p.fecha)) === anio) : datos.partes;
@@ -1560,8 +1563,8 @@ function archivoCopia(anio) {
   const nombre = `copia-albaranes-master-core-${serieActual()}-${anio || "todos"}-${hoyISO()}.json`;
   return { archivo: new File([JSON.stringify(copia, null, 2)], nombre, { type: "application/json" }), total: partes.length };
 }
-async function exportarCopia(compartir) {
-  const anio = $("export-anio").value ? Number($("export-anio").value) : null;
+async function exportarCopia(compartir, todo) {
+  const anio = todo ? null : ($("export-anio").value ? Number($("export-anio").value) : null);
   const { archivo, total } = archivoCopia(anio);
   if (!total) throw new Error(anio ? `No hay partes de ${anio} en este dispositivo.` : "Todavía no hay partes que exportar.");
   const alcance = anio ? `de ${anio}` : "de todos los años";
@@ -1594,6 +1597,7 @@ async function exportarCopia(compartir) {
     : `Copia ${alcance} descargada (${archivo.name}) con ${total} parte(s). Guárdala fuera de este dispositivo.`) +
     (anio ? " Ojo: no cuenta como copia completa para el aviso." : ""));
 }
+$("btn-exportar-ahora").addEventListener("click", () => exportarCopia(true, true).catch((e) => aviso("error", e.message || String(e))));
 $("btn-compartir-copia").addEventListener("click", () => exportarCopia(true).catch((e) => aviso("error", e.message || String(e))));
 $("btn-exportar").addEventListener("click", () => exportarCopia(false).catch((e) => aviso("error", e.message || String(e))));
 $("input-importar").addEventListener("change", async (ev) => {
