@@ -95,7 +95,7 @@ td input{padding:11px 9px}
       <div class="tarjeta">
         <div class="fila c-num">
           <div><label for="f-numero">Parte nº</label><input id="f-numero" type="text" placeholder="2027-T-001" autocomplete="off">
-            <p class="ayuda">Año-serie-número. Sale solo, pero puedes cambiarlo.</p></div>
+            <p class="ayuda">Año-serie-número. Propone el primer número libre de esa serie y año, pero puedes cambiarlo.</p></div>
           <div><label for="f-cliente">Cliente *</label><input id="f-cliente" type="text" placeholder="Nombre o empresa" autocomplete="off"></div>
           <div><label for="f-fecha">Fecha</label><input id="f-fecha" type="date"></div>
         </div>
@@ -203,9 +203,9 @@ td input{padding:11px 9px}
           <div><label for="a-serie">Letra de serie de este dispositivo</label>
           <input id="a-serie" type="text" maxlength="2" placeholder="T" autocomplete="off" style="text-transform:uppercase">
           <p class="ayuda">Una letra por dispositivo: T tablet, M móvil, P portátil. Así no se pisan los números entre aparatos.</p></div>
-          <div><label for="a-siguiente">Siguiente número de parte</label>
-          <input id="a-siguiente" type="number" inputmode="numeric" min="1" step="1">
-          <p class="ayuda">El próximo parte nuevo llevará año, serie y este número (ej. 2027-T-001). Al cambiar de año vuelve solo a 001. Si borras un parte mal hecho, corrige aquí el número para reutilizarlo.</p></div>
+          <div><label for="a-minimo">Primer número a usar (mínimo)</label>
+          <input id="a-minimo" type="number" inputmode="numeric" min="1" step="1">
+          <p class="ayuda">Normalmente 1. El parte nuevo propone el primer número libre de la serie y el año (ej. 2027-T-001): si borras el 001, vuelve a salir el 001. Sube este mínimo solo si quieres saltar números, por ejemplo los ya usados en un talonario de papel.</p></div>
         </div>
       </div>
       <div class="barra"><button class="primario" type="submit">💾 Guardar ajustes</button></div>
@@ -953,6 +953,7 @@ const AJUSTES_DEFECTO = {
   empresaTelefono: "",
   siguienteNumero: 1,
   siguienteAnio: null,
+  numeroMinimo: 1,
   serieLetra: "T",
 };
 let datos = cargarDatos();
@@ -1027,13 +1028,28 @@ function anioDeFecha(fecha) {
   const m = /^(\d{4})-/.exec(String(fecha || ""));
   return m ? Number(m[1]) : new Date().getFullYear();
 }
-// Siguiente parte sugerido para una fecha: si el año de la fecha es posterior
-// al año del contador guardado, el contador reinicia a 001.
+// Números ya usados en una serie y año. Los partes antiguos sin año ni
+// serie cuentan como usados en cualquier serie/año, para no repetir su
+// número con el formato nuevo.
+function numerosUsados(anio, serie) {
+  const usados = new Set();
+  for (const p of datos.partes) {
+    if (!Number.isInteger(p.numero) || p.numero <= 0) continue;
+    if ((p.anio === anio && p.serie === serie) || (!p.anio && !p.serie)) usados.add(p.numero);
+  }
+  return usados;
+}
+// Parte nuevo sugerido para una fecha: el primer número libre de esa serie
+// y año, desde el mínimo de Ajustes. Si se borró el 001, vuelve a salir el
+// 001; si no hay huecos, sale el siguiente tras el mayor usado.
 function siguienteSugerido(fecha) {
   const anio = anioDeFecha(fecha);
-  const a = datos.ajustes;
-  const numero = (a.siguienteAnio && anio > a.siguienteAnio) ? 1 : (a.siguienteNumero || 1);
-  return { anio, serie: serieActual(), numero };
+  const serie = serieActual();
+  const usados = numerosUsados(anio, serie);
+  let numero = Number.isInteger(datos.ajustes.numeroMinimo) && datos.ajustes.numeroMinimo > 0
+    ? datos.ajustes.numeroMinimo : 1;
+  while (usados.has(numero)) numero++;
+  return { anio, serie, numero };
 }
 function siguienteCompleto(fecha) {
   return numeroCompleto(siguienteSugerido(fecha || hoyISO()));
@@ -1101,15 +1117,20 @@ $("lista-partes").addEventListener("click", async (ev) => {
       if (!confirm(`¿Borrar el parte nº ${numeroCompleto(parte)} de ${parte.cliente}? No se puede deshacer.`)) return;
       datos.partes = datos.partes.filter((p) => p.id !== parte.id);
       guardarDatos(); renderLista();
-      aviso("info", `Parte nº ${numeroCompleto(parte)} borrado. El siguiente número sigue siendo ${siguienteCompleto()}; si quieres reutilizar el ${numeroCompleto(parte)}, corrige el siguiente número en Ajustes.`);
+      aviso("info", `Parte nº ${numeroCompleto(parte)} borrado. Ese número queda libre: un parte nuevo de la misma serie y año lo reutilizará si es el primer hueco. Siguiente número sugerido: ${siguienteCompleto()}.`);
     }
   } catch (e) { aviso("error", e.message || String(e)); }
 });
 $("buscador").addEventListener("input", renderLista);
 $("filtro-estado").addEventListener("change", renderLista);
 $("btn-nuevo").addEventListener("click", () => abrirFormulario(null));
+let numeroSugeridoActual = "";
 $("f-fecha").addEventListener("change", () => {
-  if (!editandoId) $("f-numero").value = siguienteCompleto($("f-fecha").value || hoyISO());
+  // Solo refrescar la sugerencia si no se ha editado el número a mano.
+  if (!editandoId && (!$("f-numero").value.trim() || $("f-numero").value.trim() === numeroSugeridoActual)) {
+    numeroSugeridoActual = siguienteCompleto($("f-fecha").value || hoyISO());
+    $("f-numero").value = numeroSugeridoActual;
+  }
 });
 $("btn-inicio").addEventListener("click", () => { renderLista(); mostrar("lista"); });
 $("btn-ajustes").addEventListener("click", abrirAjustes);
@@ -1206,7 +1227,8 @@ function abrirFormulario(parte) {
   editandoId = parte ? parte.id : null;
   const hoy = hoyISO();
   $("titulo-form").textContent = parte ? `Parte nº ${numeroCompleto(parte)}` : "Nuevo parte";
-  $("f-numero").value = parte ? numeroCompleto(parte) : siguienteCompleto(parte?.fecha || hoy);
+  numeroSugeridoActual = parte ? "" : siguienteCompleto(hoy);
+  $("f-numero").value = parte ? numeroCompleto(parte) : numeroSugeridoActual;
   $("f-cliente").value = parte?.cliente || "";
   $("f-fecha").value = parte?.fecha || hoy;
   $("f-localizacion").value = parte?.localizacion || "";
@@ -1426,14 +1448,14 @@ function abrirAjustes() {
   $("a-email").value = a.empresaEmail;
   $("a-telefono").value = a.empresaTelefono;
   $("a-serie").value = a.serieLetra || "T";
-  $("a-siguiente").value = a.siguienteNumero;
+  $("a-minimo").value = Number.isInteger(a.numeroMinimo) && a.numeroMinimo > 0 ? a.numeroMinimo : 1;
   mostrar("ajustes");
 }
 $("form-ajustes").addEventListener("submit", (ev) => {
   ev.preventDefault();
   try {
-    const siguiente = Number($("a-siguiente").value);
-    if (!Number.isInteger(siguiente) || siguiente <= 0) throw new Error("El siguiente número tiene que ser un entero mayor que 0.");
+    const minimo = Number($("a-minimo").value);
+    if (!Number.isInteger(minimo) || minimo <= 0) throw new Error("El primer número a usar tiene que ser un entero mayor que 0.");
     const serie = $("a-serie").value.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
     if (!serie) throw new Error("Escribe la letra de serie de este dispositivo (T tablet, M móvil, P portátil).");
     if (!$("a-nombre").value.trim()) throw new Error("Escribe el nombre de la empresa.");
@@ -1443,8 +1465,11 @@ $("form-ajustes").addEventListener("submit", (ev) => {
       empresaDireccion2: $("a-dir2").value.trim(),
       empresaEmail: $("a-email").value.trim(),
       empresaTelefono: $("a-telefono").value.trim(),
-      siguienteNumero: siguiente,
-      siguienteAnio: new Date().getFullYear(),
+      // siguienteNumero/siguienteAnio se conservan por compatibilidad con
+      // copias anteriores; la sugerencia ya sale del primer hueco libre.
+      siguienteNumero: datos.ajustes.siguienteNumero || 1,
+      siguienteAnio: datos.ajustes.siguienteAnio || null,
+      numeroMinimo: minimo,
       serieLetra: serie,
     };
     guardarDatos();

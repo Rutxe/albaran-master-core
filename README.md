@@ -5,6 +5,6 @@ App web de partes de trabajo y albaranes para Master Core, pensada para tablet e
 - Rellena el parte con cliente, localización, trabajo realizado, materiales y jornadas.
 - El cliente firma en pantalla en la casilla de conforme.
 - Genera un PDF A4 listo para enviar por WhatsApp o correo.
-- Los partes se guardan en la propia tablet, con número correlativo editable en Ajustes.
+- Los partes se guardan en la propia tablet, con numeración año-serie-número editable: el parte nuevo propone el primer número libre de la serie y el año, reutilizando los huecos de partes borrados.
 
 Los datos de cabecera se configuran en Ajustes dentro de la app.
