@@ -225,7 +225,7 @@ td input{padding:11px 9px}
       <div class="caja-aviso"><strong>Ojo:</strong> los partes se guardan solo en esta tablet (en el navegador). Si se borran los datos del navegador o cambias de tablet, se pierden. Exporta una copia de vez en cuando y guárdala donde quieras.</div>
       <div class="fila c2"><div><label for="export-anio">Año a exportar</label>
         <select id="export-anio"><option value="">Todos los años</option></select>
-        <p class="ayuda">Elige un año concreto para llevarte solo los partes de ese año, o «Todos los años» para la copia completa. Solo la copia completa cuenta para el aviso de copia antigua.</p></div></div>
+        <p class="ayuda">Elige un año concreto para llevarte solo los partes de ese año, o «Todos los años» para la copia completa. El aviso rojo salta cuando se acumulan 10 partes creados o modificados sin exportar; exportar un año solo descuenta los partes de ese año.</p></div></div>
       <p class="ayuda" id="estado-copia"></p>
       <div class="barra">
         <button id="btn-compartir-copia" class="primario" type="button">📤 Compartir copia (WhatsApp, correo…)</button>
@@ -1128,6 +1128,7 @@ $("lista-partes").addEventListener("click", async (ev) => {
     else if (btn.dataset.accion === "compartir") await compartirPdf(parte);
     else if (btn.dataset.accion === "estado") {
       parte.facturado = !parte.facturado;
+      parte.actualizadoAt = new Date().toISOString();
       guardarDatos(); renderLista();
       aviso("ok", `Parte nº ${numeroCompleto(parte)} marcado como ${parte.facturado ? "facturado" : "pendiente de facturar"}.`);
     } else if (btn.dataset.accion === "borrar") {
@@ -1496,6 +1497,7 @@ $("form-ajustes").addEventListener("submit", (ev) => {
       numeroMinimo: minimo,
       serieLetra: serie,
       ultimaExportacionAt: datos.ajustes.ultimaExportacionAt || null,
+      partesEnCopia: datos.ajustes.partesEnCopia || {},
     };
     guardarDatos();
     aviso("ok", `Ajustes guardados. Siguiente número de parte: ${siguienteCompleto()}.`);
@@ -1525,22 +1527,44 @@ function planFusion(actuales, importados) {
   }
   return { nuevos, identicos, conflictos };
 }
-const DIAS_AVISO_COPIA = 10;
+// Aviso de copia por partes acumulados, no por días: si estás de vacaciones
+// no se crea ningún parte y no salta ningún aviso.
+const PARTES_AVISO_COPIA = 10;
 function diasDesde(iso) {
   const t = Date.parse(iso || "");
   return Number.isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : null;
 }
+// Partes creados o modificados que aún no han salido en ninguna copia
+// exportada desde este dispositivo. Cada exportación marca los partes que
+// llevaba (ajustes.partesEnCopia: id -> cuándo se exportó); si un parte se
+// toca después de su marca, vuelve a contar como pendiente.
+function partesSinExportar() {
+  const marcas = datos.ajustes.partesEnCopia || {};
+  const ultimaCompleta = Date.parse(datos.ajustes.ultimaExportacionAt || "");
+  return datos.partes.filter((parte) => {
+    const tocado = Date.parse(parte.actualizadoAt || parte.creadoAt || "");
+    const marca = Date.parse(marcas[parte.id] || "");
+    if (Number.isFinite(marca)) return Number.isFinite(tocado) && tocado > marca;
+    // Compatibilidad con datos de antes de este contador: lo que ya entró
+    // en la última copia completa no cuenta como pendiente.
+    if (Number.isFinite(ultimaCompleta) && (!Number.isFinite(tocado) || tocado <= ultimaCompleta)) return false;
+    return true;
+  });
+}
 function textoEstadoCopia() {
   if (!datos.partes.length) return "Todavía no hay partes que copiar.";
+  const pendientes = partesSinExportar().length;
   const dias = diasDesde(datos.ajustes.ultimaExportacionAt);
-  if (dias === null) return "⚠ Aún no has exportado una copia completa desde este dispositivo. Haz una y envíatela por WhatsApp o correo.";
-  if (dias >= DIAS_AVISO_COPIA) return `⚠ Hace ${dias} día(s) que no exportas una copia completa. Toca hacer una y enviártela por WhatsApp o correo.`;
-  return dias === 0 ? "Última copia completa: hoy. 👍" : `Última copia completa: hace ${dias} día(s).`;
+  const ultima = dias === null
+    ? "Aún no has exportado una copia completa desde este dispositivo."
+    : dias === 0 ? "Última copia completa: hoy." : `Última copia completa: hace ${dias} día(s).`;
+  if (pendientes >= PARTES_AVISO_COPIA) return `⚠ Tienes ${pendientes} parte(s) creados o modificados sin exportar. Toca hacer una copia completa y enviártela por WhatsApp o correo. ${ultima}`;
+  if (pendientes > 0) return `${ultima} Partes sin exportar: ${pendientes} de ${PARTES_AVISO_COPIA} para el aviso.`;
+  return `${ultima} Todos los partes están en copia. 👍`;
 }
 function actualizarAvisoCopia() {
   const texto = textoEstadoCopia();
-  const dias = diasDesde(datos.ajustes.ultimaExportacionAt);
-  const toca = datos.partes.length > 0 && (dias === null || dias >= DIAS_AVISO_COPIA);
+  const toca = partesSinExportar().length >= PARTES_AVISO_COPIA;
   const enLista = $("aviso-copia");
   if (enLista) {
     $("aviso-copia-texto").textContent = toca ? texto : "";
@@ -1561,19 +1585,27 @@ function archivoCopia(anio) {
     partes,
   };
   const nombre = `copia-albaranes-master-core-${serieActual()}-${anio || "todos"}-${hoyISO()}.json`;
-  return { archivo: new File([JSON.stringify(copia, null, 2)], nombre, { type: "application/json" }), total: partes.length };
+  return { archivo: new File([JSON.stringify(copia, null, 2)], nombre, { type: "application/json" }), total: partes.length, exportados: partes };
 }
 async function exportarCopia(compartir, todo) {
   const anio = todo ? null : ($("export-anio").value ? Number($("export-anio").value) : null);
-  const { archivo, total } = archivoCopia(anio);
+  const { archivo, total, exportados } = archivoCopia(anio);
   if (!total) throw new Error(anio ? `No hay partes de ${anio} en este dispositivo.` : "Todavía no hay partes que exportar.");
   const alcance = anio ? `de ${anio}` : "de todos los años";
   const registrar = () => {
-    if (!anio) {
-      datos.ajustes.ultimaExportacionAt = new Date().toISOString();
-      guardarDatos();
-      actualizarAvisoCopia();
-    }
+    // Marcar los partes que lleva esta copia: la completa pone el contador
+    // de pendientes a cero; la de un año solo descuenta los de ese año.
+    const ahora = new Date().toISOString();
+    const marcas = { ...(datos.ajustes.partesEnCopia || {}) };
+    for (const parte of exportados) marcas[parte.id] = ahora;
+    datos.ajustes.partesEnCopia = marcas;
+    if (!anio) datos.ajustes.ultimaExportacionAt = ahora;
+    guardarDatos();
+    actualizarAvisoCopia();
+  };
+  const notaTrasExportar = () => {
+    const quedan = partesSinExportar().length;
+    return quedan ? ` Quedan ${quedan} parte(s) sin exportar.` : " Ya no quedan partes sin exportar. 👍";
   };
   if (compartir && navigator.canShare && navigator.canShare({ files: [archivo] })) {
     try {
@@ -1583,7 +1615,7 @@ async function exportarCopia(compartir, todo) {
         text: `Copia de seguridad de albaranes Master Core ${alcance} (${total} parte(s), serie ${serieActual()}, ${fechaCorta(hoyISO())}). Guárdala fuera del dispositivo.`,
       });
       registrar();
-      aviso("ok", `Copia ${alcance} compartida con ${total} parte(s).${anio ? " Ojo: no cuenta como copia completa para el aviso." : ""}`);
+      aviso("ok", `Copia ${alcance} compartida con ${total} parte(s).${notaTrasExportar()}`);
       return;
     } catch (e) {
       if (e && e.name === "AbortError") { aviso("info", "Compartir cancelado. No se ha enviado nada."); return; }
@@ -1595,7 +1627,7 @@ async function exportarCopia(compartir, todo) {
   aviso("ok", (compartir
     ? `Este navegador no deja compartir el archivo directamente: he descargado ${archivo.name} con ${total} parte(s) ${alcance}. Envíatelo por WhatsApp o correo desde Descargas.`
     : `Copia ${alcance} descargada (${archivo.name}) con ${total} parte(s). Guárdala fuera de este dispositivo.`) +
-    (anio ? " Ojo: no cuenta como copia completa para el aviso." : ""));
+    notaTrasExportar());
 }
 $("btn-exportar-ahora").addEventListener("click", () => exportarCopia(true, true).catch((e) => aviso("error", e.message || String(e))));
 $("btn-compartir-copia").addEventListener("click", () => exportarCopia(true).catch((e) => aviso("error", e.message || String(e))));
@@ -1644,6 +1676,12 @@ $("input-importar").addEventListener("change", async (ev) => {
     if (recuperarAjustes) {
       datos.ajustes = { ...AJUSTES_DEFECTO, ...parsed.ajustes, serieLetra: datos.ajustes.serieLetra, ultimaExportacionAt: null };
     }
+    // Los partes importados ya vienen de una copia: no cuentan como
+    // pendientes de exportar hasta que se modifiquen en este dispositivo.
+    const marcasImportadas = { ...(datos.ajustes.partesEnCopia || {}) };
+    const ahoraImportacion = new Date().toISOString();
+    for (const parte of plan.nuevos) marcasImportadas[parte.id] = ahoraImportacion;
+    datos.ajustes.partesEnCopia = marcasImportadas;
     guardarDatos();
     abrirAjustes();
     aviso(plan.conflictos.length ? "info" : "ok",
